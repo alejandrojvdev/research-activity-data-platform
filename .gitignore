@@ -1,0 +1,119 @@
+# --- Archivos del sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Archivos temporales de Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.so
+
+# --- Entornos virtuales ---
+.venv/
+env/
+venv/
+pip-wheel-metadata/
+
+# --- Archivos de configuración locales ---
+.env
+.env.local
+*.env.*
+
+# --- Dependencias / builds temporales ---
+build/
+dist/
+*.egg-info/
+.eggs/
+*.manifest
+*.spec
+
+# --- Notebooks temporales ---
+.ipynb_checkpoints/
+*.ipynb_save
+
+# --- Archivos de logs ---
+*.log
+logs/
+nohup.out
+
+# --- Datos locales (no versionar archivos Excel reales) ---
+data/raw/
+data/interim/
+data/processed/
+data/external/
+!data/.gitkeep  # (si creas el placeholder para mantener la estructura vacía)
+
+# --- Archivos de cache ---
+.cache/
+__cache__/
+*.tmp
+tmp/
+temp/
+
+# --- Archivos de configuración del IDE ---
+.vscode/
+.idea/
+*.code-workspace
+
+# --- Archivos de sistema operativo / Office ---
+~$*
+*.bak
+*.swp
+*.swo
+*.orig
+*.tmp
+*.lock
+*.lnk
+
+# --- Docker y contenedores ---
+/pgdata/
+*.pid
+*.sock
+docker-compose.override.yml
+*.tar
+*.gz
+
+# --- Migrations / backups ---
+db/migrations/versions/__pycache__/
+db/migrations/*.pyc
+db/migrations/alembic.ini
+db/backups/
+*.sql
+
+# --- Resultados de pruebas ---
+.coverage
+.tox/
+htmlcov/
+.pytest_cache/
+nosetests.xml
+coverage.xml
+
+# --- Node / frontend (si se añade luego) ---
+node_modules/
+*.tsbuildinfo
+dist/
+build/
+npm-debug.log*
+
+# --- Streamlit / cache ---
+.streamlit/
+.streamlit_cache/
+
+# --- Archivos de exportación y reportes ---
+reports/
+outputs/
+exports/
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+*.csv
+
+# --- Configuración de VS Code Remote Containers ---
+.devcontainer/
+
+# --- Configuración del proyecto TFG ---
+# (solo deja el código, los scripts y los SQL)
