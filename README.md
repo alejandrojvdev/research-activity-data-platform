@@ -14,7 +14,6 @@ En una primera fase, el proyecto se centra en el **desarrollo de un sistema ETL 
 
 ## Puesta en marcha local
 - El orquestador está en `docker-compose.yml` en la raíz.
-- Variables en `.env` (POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_PORT).
 - Levanta Postgres con:
 
 ```bash
