@@ -1,4 +1,0 @@
-pandas
-openpyxl
-psycopg[binary]
-python-dotenv

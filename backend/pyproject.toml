@@ -1,0 +1,26 @@
+[project]
+name = "uc3m-etl"
+version = "0.1.0"
+description = "ETL para la plataforma de gestión de datos de investigación (stg -> core)."
+requires-python = ">=3.11"
+dependencies = [
+  "pandas",
+  "openpyxl",
+  "psycopg[binary]",
+  "python-dotenv",
+  "alembic",
+  "pydantic",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff", "black"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
