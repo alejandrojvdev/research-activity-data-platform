@@ -13,15 +13,18 @@ En una primera fase, el proyecto se centra en el **desarrollo de un sistema ETL 
 ---
 
 ## Puesta en marcha local
-- El fichero de orquestación de servicios vive ahora en `infra/docker-compose.yml`.
-- Ejecuta los contenedores desde la raíz del repositorio con:
+- El orquestador está en `docker-compose.yml` en la raíz.
+- Variables en `.env` (POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_PORT).
+- Levanta Postgres con:
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d
+docker compose up -d
 ```
 
 ## Backend / ETL
 - Código en `backend/src/etl` organizado en etapas: `extract` (lectura Excel), `load_stg` (carga cruda en esquema `stg`), `transform` (validaciones/normalización), `load_core` (inserción en esquema `core`).
+
 - Dependencias declaradas en `backend/pyproject.toml`. Instala en local con `pip install -e backend[dev]`.
-- Ejecución rápida de la carga: `python scripts/etl_run.py --file data/samples/demo.xlsx --skip-core` (requiere Postgres activo y variables en `.env`).
+
+- Ejecución rápida de la carga: `python scripts/etl_run.py --file data/samples/demo.xlsx --skip-core` (requiere servicio Postgres activo).
 
