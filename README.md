@@ -22,6 +22,7 @@ En una primera fase, el proyecto se centra en el **desarrollo de un sistema ETL 
 app/
 ├── backend/                  # Código Python con el sistema ETL
 │   ├── src/etl/             # Lógica del pipeline ETL
+│   ├── src/app_api/         # API FastAPI para la interfaz web
 │   │   ├── extract/         # Lectura de archivos Excel
 │   │   ├── load_stg/        # Carga de datos al esquema staging
 │   │   ├── transform/       # Validación y transformación de datos
@@ -30,6 +31,8 @@ app/
 │   │   └── config.py        # Configuración centralizada
 │   ├── tests/               # Tests del proyecto
 │   └── pyproject.toml       # Definición de dependencias
+├── frontend/                 # Aplicación React/Vite para visualización y carga
+│   └── src/                  # Componentes, páginas y cliente API
 ├── db/                       # Scripts SQL de inicialización
 │   └── init/
 │       ├── 00_schemas.sql   # Creación de esquemas stg y core
@@ -38,6 +41,7 @@ app/
 │   └── raw/                 # Directorio para archivos Excel de entrada
 ├── scripts/
 │   └── etl_run.py          # Script ejecutable del pipeline
+│   └── run_api.py          # Arranque local de la API FastAPI
 ├── docker-compose.yml       # Orquestación de servicios (PostgreSQL, etc.)
 └── README.md               # Este archivo
 ```
@@ -103,6 +107,134 @@ docker compose exec db python scripts/etl_run.py --file data/raw/tu_archivo.xlsx
 ```bash
 python scripts/etl_run.py --file data/raw/tu_archivo.xlsx
 ```
+
+## 🌐 Arquitectura Web Inicial
+
+La aplicación web se divide ahora en dos capas:
+
+1. **Backend API (`backend/src/app_api`)**
+   - Expone endpoints FastAPI para consultar datos del esquema `core`
+   - Reutiliza la lógica ETL existente para la carga de Excel desde la interfaz
+   - Primeros endpoints implementados:
+     - `GET /health`
+     - `GET /api/publications`
+     - `GET /api/publications/stats/types`
+     - `GET /api/publications/stats/years`
+     - `POST /api/uploads/excel`
+
+2. **Frontend (`frontend/`)**
+   - Aplicación React + Vite
+   - Navegación por pestañas
+   - Primera vista para `Publicaciones`
+   - Zona drag and drop para importar Excel
+
+### Arranque local del prototipo web
+
+Instalar dependencias del backend:
+
+```bash
+pip install -e backend[dev]
+```
+
+Arrancar la API:
+
+```bash
+python scripts/run_api.py
+```
+
+Instalar dependencias del frontend:
+
+```bash
+cd frontend
+npm install
+```
+
+Arrancar el frontend:
+
+```bash
+npm run dev
+```
+
+## Docker Depliegue
+
+La aplicacion ya puede desplegarse completamente con Docker usando tres servicios:
+
+1. `db`: PostgreSQL con los scripts de inicializacion de `db/init`
+2. `api`: FastAPI con acceso al esquema `core` y reutilizacion del ETL
+3. `frontend`: React compilado y servido con `nginx`, incluyendo proxy a `/api`
+
+### Construir y arrancar todo
+
+Desde la raiz de `app/`:
+
+```bash
+docker compose up --build -d
+```
+
+### URLs de acceso
+
+- Frontend: `http://localhost:8080`
+- API FastAPI: `http://localhost:8000`
+- Healthcheck API: `http://localhost:8000/health`
+- PostgreSQL: `localhost:5432`
+
+### Parar el despliegue
+
+```bash
+docker compose down
+```
+
+### Reconstruir si cambias backend o frontend
+
+```bash
+docker compose up --build -d
+```
+
+### Ver logs
+
+```bash
+docker compose logs -f api
+docker compose logs -f frontend
+docker compose logs -f db
+```
+
+### Cargar datos iniciales dentro del despliegue Docker
+
+Si ya tienes los contenedores levantados y quieres cargar el Excel inicial en la base:
+
+```bash
+docker compose exec api python /app/scripts/etl_run.py --file /app/data/raw/data.xlsx
+```
+
+### Reinicio limpio para demo
+
+Para dejar la demo en un estado reproducible desde cero:
+
+```powershell
+.\scripts\reset_demo.ps1
+```
+
+Ese script hace lo siguiente:
+
+1. `docker compose down -v`
+2. `docker compose up --build -d`
+3. espera a que la API responda en `http://127.0.0.1:8000/health`
+4. recarga el fichero inicial `data/raw/data.xlsx` en la base
+
+Opciones disponibles:
+
+```powershell
+.\scripts\reset_demo.ps1 -LoadSample:$false
+.\scripts\reset_demo.ps1 -SampleFile "/app/data/raw/otro_fichero.xlsx"
+```
+
+### Flujo recomendado para defensa o demo
+
+1. Ejecutar `.\scripts\reset_demo.ps1`
+2. Abrir `http://localhost:8080`
+3. Verificar `http://localhost:8000/health`
+4. Probar la vista de publicaciones
+5. Probar la importacion de Excel desde la interfaz
 
 **Parámetros disponibles:**
 - `--file` (requerido): Ruta al archivo Excel
@@ -274,4 +406,3 @@ docker compose down -v
 - Los esquemas `stg` y `core` se crean automáticamente al iniciar PostgreSQL
 - Cada ejecución del ETL añade nuevos registros sin eliminar los anteriores (comportamiento append)
 - Los logs de ejecución se mantienen en las tablas de auditoría para debugging
-

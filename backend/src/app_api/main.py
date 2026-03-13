@@ -1,0 +1,26 @@
+"""Punto de entrada FastAPI."""
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app_api.routers import health, publications, uploads
+
+
+app = FastAPI(
+    title="UC3M Research Data API",
+    version="0.1.0",
+    description="API para visualizacion web y carga de datos sobre el esquema core.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(health.router)
+app.include_router(publications.router, prefix="/api")
+app.include_router(uploads.router, prefix="/api")
