@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import sys
+
+# Permite ejecutar el script sin instalar el paquete (añade app/backend/src al path).
+APP_DIR = Path(__file__).resolve().parents[1]
+BACKEND_SRC = APP_DIR / "backend" / "src"
+if str(BACKEND_SRC) not in sys.path:
+    sys.path.insert(0, str(BACKEND_SRC))
 
 from etl.extract.excel_reader import read_excel
 from etl.load_stg.writer import load_staging
 from etl.load_core.loader import load_core
 from etl.shared.audit import register_load, update_status
-from etl.transform.validators import validate
+from etl.transform.validators import filter_valid_rows
 
 
 def main() -> None:
@@ -29,7 +36,8 @@ def main() -> None:
         sheets = read_excel(excel_path)
         load_staging(sheets, source_file=excel_path.name, load_audit_id=load_id)
         if not args.skip_core:
-            issues = validate(sheets)
+            valid_sheets, issues = filter_valid_rows(sheets)
+            core_summary = load_core(valid_sheets)
             if issues:
                 shown = issues[:20]
                 details = "\n".join(
@@ -37,15 +45,20 @@ def main() -> None:
                     for issue in shown
                 )
                 hidden = len(issues) - len(shown)
-                extra = f"\n... y {hidden} error(es) mas." if hidden > 0 else ""
-                raise ValueError(
-                    "Validacion fallida para carga a core. "
-                    "Los datos se cargaron en staging, pero se aborta core por errores:\n"
+                extra = f"\n... y {hidden} incidencia(s) mas." if hidden > 0 else ""
+                msg = (
+                    "Carga en core finalizada con incidencias. "
+                    "Algunos registros no se cargaron por no cumplir informacion obligatoria o reglas de validacion.\n"
                     f"{details}{extra}"
                 )
-            # Logica core pendiente de implementar.
-            load_core(sheets)
-        update_status(load_id, "done", "Carga finalizada")
+                print(msg)
+                update_status(load_id, "done_with_warnings", msg)
+            else:
+                msg = f"Carga finalizada. Registros insertados en core: {core_summary.inserted_rows}"
+                print(msg)
+                update_status(load_id, "done", msg)
+        else:
+            update_status(load_id, "done", "Carga finalizada en staging (core omitido)")
     except Exception as exc:  # noqa: BLE001
         update_status(load_id, "error", str(exc))
         raise

@@ -3,16 +3,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-import re
 import unicodedata
 from typing import Callable
 
 import pandas as pd
-
+import re
 
 CURRENT_YEAR = date.today().year
 MAX_YEAR = CURRENT_YEAR + 1
-DOI_PATTERN = re.compile(r"^10\.\S+/\S+$", re.IGNORECASE)
 
 
 @dataclass
@@ -26,7 +24,8 @@ class ValidationIssue:
 def _norm(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", str(text))
     without_accents = "".join(ch for ch in normalized if not unicodedata.combining(ch))
-    return without_accents.strip().lower().replace("_", " ")
+    cleaned = re.sub(r"[^a-zA-Z0-9]+", " ", without_accents.strip().lower().replace("_", " "))
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def _find_col(df: pd.DataFrame, aliases: list[str]) -> str | None:
@@ -38,7 +37,12 @@ def _find_col(df: pd.DataFrame, aliases: list[str]) -> str | None:
 
 
 def _is_empty(value: object) -> bool:
-    return str(value).strip() == ""
+    if value is None:
+        return True
+    text = str(value).strip()
+    if text == "":
+        return True
+    return text.lower() in {"nan", "none", "nat"}
 
 
 def _add_required_issues(
@@ -114,6 +118,8 @@ def _add_date_order_issues(
     sheet: str,
     start_aliases: list[str],
     end_aliases: list[str],
+    start_label: str | None = None,
+    end_label: str | None = None,
 ) -> None:
     start_col = _find_col(df, start_aliases)
     end_col = _find_col(df, end_aliases)
@@ -128,10 +134,35 @@ def _add_date_order_issues(
         start_dt = pd.to_datetime(start_val, errors="coerce")
         end_dt = pd.to_datetime(end_val, errors="coerce")
         if pd.isna(start_dt) or pd.isna(end_dt):
-            issues.append(ValidationIssue(sheet, int(idx) + 2, f"{start_col}/{end_col}", "Fecha invalida"))
             continue
         if end_dt < start_dt:
-            issues.append(ValidationIssue(sheet, int(idx) + 2, end_col, "Fecha fin/defensa anterior a fecha inicio/publicacion"))
+            label_start = start_label or start_col.replace("_", " ").strip().lower()
+            label_end = end_label or end_col.replace("_", " ").strip().lower()
+            issues.append(
+                ValidationIssue(
+                    sheet,
+                    int(idx) + 2,
+                    end_col,
+                    f"Fecha {label_end} anterior a fecha {label_start}",
+                )
+            )
+
+
+def _add_date_parse_issues(
+    issues: list[ValidationIssue],
+    df: pd.DataFrame,
+    sheet: str,
+    aliases: list[str],
+) -> None:
+    col = _find_col(df, aliases)
+    if col is None:
+        return
+    for idx, raw in df[col].items():
+        if _is_empty(raw):
+            continue
+        parsed = pd.to_datetime(raw, errors="coerce")
+        if pd.isna(parsed):
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Fecha invalida"))
 
 
 def _add_non_empty_if_present_issues(
@@ -167,78 +198,101 @@ def _add_duplicate_issues(
 
 def _validate_publicaciones(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PUBLICACIONES"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo publicacion"])
-    _add_required_issues(issues, df, sheet, "Tipo publicacion", ["tipo publicacion", "tipo"])
-    _add_required_issues(issues, df, sheet, "Anio", ["anio", "ano"])
+    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo publicacion", "titulo_publicacion*"])
+    _add_required_issues(issues, df, sheet, "Tipo publicacion", ["tipo publicacion", "tipo", "tipo_publicacion*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
-    _add_positive_number_issues(issues, df, sheet, ["num paginas", "numero paginas", "paginas"], allow_zero=False)
     _add_non_empty_if_present_issues(issues, df, sheet, ["nipo", "isbn", "doi"])
-    _add_duplicate_issues(issues, df, sheet, ["doi"], "DOI")
-
-    doi_col = _find_col(df, ["doi"])
-    if doi_col is not None:
-        for idx, raw in df[doi_col].items():
-            text = str(raw).strip()
-            if text and not DOI_PATTERN.match(text):
-                issues.append(ValidationIssue(sheet, int(idx) + 2, doi_col, "Formato DOI invalido"))
 
 
 def _validate_proyectos(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PROYECTOS_INVESTIGACION"
-    _add_required_issues(issues, df, sheet, "Codigo", ["codigo"])
-    _add_required_issues(issues, df, sheet, "Titulo proyecto", ["titulo proyecto", "titulo"])
-    _add_required_issues(issues, df, sheet, "Fecha inicio", ["fecha inicio"])
+    _add_required_issues(issues, df, sheet, "Codigo", ["codigo", "codigo proyecto", "codigo_proyecto*"])
+    _add_required_issues(issues, df, sheet, "Titulo proyecto", ["titulo proyecto", "titulo", "titulo_proyecto*"])
+    _add_required_issues(issues, df, sheet, "Fecha inicio", ["fecha inicio", "fecha_inicio*"])
+    _add_date_parse_issues(issues, df, sheet, ["fecha inicio", "fecha_inicio*"])
+    _add_date_parse_issues(issues, df, sheet, ["fecha fin", "fecha_fin"])
     _add_positive_number_issues(issues, df, sheet, ["financiacion", "financiamiento"], allow_zero=True)
-    _add_date_order_issues(issues, df, sheet, ["fecha inicio"], ["fecha fin"])
-    _add_duplicate_issues(issues, df, sheet, ["codigo"], "CODIGO")
+    _add_date_order_issues(
+        issues,
+        df,
+        sheet,
+        ["fecha inicio"],
+        ["fecha fin"],
+        start_label="inicio",
+        end_label="fin",
+    )
+    _add_duplicate_issues(issues, df, sheet, ["codigo", "codigo proyecto", "codigo_proyecto*"], "CODIGO")
 
 
 def _validate_informes(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "INFORMES"
-    _add_required_issues(issues, df, sheet, "Titulo informe", ["titulo informe", "titulo"])
-    _add_required_issues(issues, df, sheet, "Anio", ["anio", "ano"])
+    _add_required_issues(issues, df, sheet, "Titulo informe", ["titulo informe", "titulo", "titulo_informe*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
 
 
 def _validate_propiedad(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PROPIEDAD_INDUSTRIAL"
-    _add_required_issues(issues, df, sheet, "Nombre", ["nombre"])
+    _add_required_issues(issues, df, sheet, "Tipo", ["tipo", "tipo registro", "tipo_registro*"])
+    _add_required_issues(issues, df, sheet, "Nombre", ["nombre", "nombre*"])
     _add_non_empty_if_present_issues(issues, df, sheet, ["num registro", "numero registro", "num solicitud", "numero solicitud"])
     _add_duplicate_issues(issues, df, sheet, ["num registro", "numero registro"], "NUM_REGISTRO")
     _add_duplicate_issues(issues, df, sheet, ["num solicitud", "numero solicitud"], "NUM_SOLICITUD")
-    _add_date_order_issues(issues, df, sheet, ["fecha solicitud"], ["fecha concesion"])
+    _add_date_order_issues(
+        issues,
+        df,
+        sheet,
+        ["fecha solicitud"],
+        ["fecha concesion"],
+        start_label="solicitud",
+        end_label="concesión",
+    )
 
 
 def _validate_premios(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PREMIOS"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo"])
-    _add_required_issues(issues, df, sheet, "Anio", ["anio", "ano"])
-    _add_required_issues(issues, df, sheet, "Tipo premio", ["tipo premio"])
+    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo premio", "titulo_premio*"])
+    _add_required_issues(issues, df, sheet, "Tipo premio", ["tipo premio", "tipo_premio*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
 
 
 def _validate_pfe(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PROYECTOS_FIN_ESTUDIOS"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo"])
-    _add_required_issues(issues, df, sheet, "Tipo proyecto", ["tipo proyecto"])
-    _add_required_issues(issues, df, sheet, "Autor", ["autor"])
-    _add_date_order_issues(issues, df, sheet, ["fecha publicacion"], ["fecha defensa"])
+    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo*"])
+    _add_required_issues(issues, df, sheet, "Tipo proyecto", ["tipo proyecto", "tipo_proyecto*"])
+    _add_required_issues(issues, df, sheet, "Autor", ["autor", "autor*"])
+    _add_date_order_issues(
+        issues,
+        df,
+        sheet,
+        ["fecha publicacion"],
+        ["fecha defensa"],
+        start_label="publicación",
+        end_label="defensa",
+    )
 
 
 def _validate_formacion(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "ACTIVIDADES_FORMACION"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo"])
-    _add_required_issues(issues, df, sheet, "Fecha inicio", ["fecha inicio"])
-    _add_required_issues(issues, df, sheet, "Tipo formacion", ["tipo formacion"])
+    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo*"])
+    _add_required_issues(issues, df, sheet, "Tipo formacion", ["tipo formacion", "tipo_formacion*"])
     _add_positive_number_issues(issues, df, sheet, ["horas"], allow_zero=False)
-    _add_date_order_issues(issues, df, sheet, ["fecha inicio"], ["fecha fin"])
+    _add_date_order_issues(
+        issues,
+        df,
+        sheet,
+        ["fecha inicio"],
+        ["fecha fin"],
+        start_label="inicio",
+        end_label="fin",
+    )
 
 
 def _validate_divulgacion(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "ACTIVIDADES_DIVULGACION"
-    _add_required_issues(issues, df, sheet, "Titulo actividad", ["titulo actividad", "titulo"])
-    _add_required_issues(issues, df, sheet, "Fecha celebracion", ["fecha celebracion"])
-    _add_required_issues(issues, df, sheet, "Tipo actividad", ["tipo actividad"])
+    _add_required_issues(issues, df, sheet, "Titulo actividad", ["titulo actividad", "titulo", "titulo_actividad*"])
+    _add_required_issues(issues, df, sheet, "Fecha celebracion", ["fecha celebracion", "fecha_celebracion*"])
+    _add_date_parse_issues(issues, df, sheet, ["fecha celebracion", "fecha_celebracion*"])
+    _add_required_issues(issues, df, sheet, "Tipo actividad", ["tipo actividad", "tipo_actividad*"])
 
 
 VALIDATORS: dict[str, Callable[[pd.DataFrame, list[ValidationIssue]], None]] = {
@@ -262,3 +316,34 @@ def validate(df_map: dict[str, pd.DataFrame]) -> list[ValidationIssue]:
             continue
         validator(df, issues)
     return issues
+
+
+def filter_valid_rows(df_map: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], list[ValidationIssue]]:
+    """
+    Ejecuta validaciones y elimina filas invalidas por hoja.
+    Regla: si falta una columna obligatoria (fila=0), se descarta la hoja completa para core.
+    """
+    issues = validate(df_map)
+    rejected_by_sheet: dict[str, set[int]] = {}
+    drop_all_sheet: set[str] = set()
+
+    for issue in issues:
+        if issue.row == 0:
+            drop_all_sheet.add(issue.sheet)
+            continue
+        if issue.row >= 2:
+            rejected_by_sheet.setdefault(issue.sheet, set()).add(issue.row - 2)
+
+    filtered: dict[str, pd.DataFrame] = {}
+    for sheet, df in df_map.items():
+        if sheet in drop_all_sheet:
+            filtered[sheet] = df.iloc[0:0].copy()
+            continue
+        rejected = rejected_by_sheet.get(sheet, set())
+        if not rejected:
+            filtered[sheet] = df.copy()
+            continue
+        keep_mask = [idx not in rejected for idx in df.index]
+        filtered[sheet] = df.loc[keep_mask].copy()
+
+    return filtered, issues
