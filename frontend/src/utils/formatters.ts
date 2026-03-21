@@ -1,0 +1,27 @@
+export function formatDate(value: string | null | undefined) {
+  if (!value) {
+    return "-";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  return parsed.toLocaleDateString("es-ES");
+}
+
+export function truncate(value: string | null | undefined, maxLength = 120) {
+  if (!value) {
+    return "-";
+  }
+  if (value.length <= maxLength) {
+    return value;
+  }
+  return `${value.slice(0, maxLength - 1)}…`;
+}
+
+export function formatText(value: string | null | undefined) {
+  if (!value) {
+    return "-";
+  }
+  return value;
+}

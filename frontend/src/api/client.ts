@@ -1,3 +1,14 @@
+export type NamedCount = {
+  total: number;
+};
+
+export type YearCount = {
+  year: number;
+  total: number;
+};
+
+export type MetricValue = string | number | null;
+
 export type Publication = {
   id: number;
   titulo_publicacion: string;
@@ -5,16 +16,213 @@ export type Publication = {
   anio: number | null;
   editorial: string | null;
   doi: string | null;
+  autores: string;
 };
 
-export type PublicationTypeStat = {
-  tipo_publicacion: string;
-  total: number;
+export type PublicationsSummary = {
+  metrics: {
+    total_publications: number;
+    with_doi: number;
+    with_isbn: number;
+    with_editorial: number;
+    publication_types: number;
+    latest_year: number | null;
+  };
+  type_stats: Array<{ tipo_publicacion: string; total: number }>;
+  year_stats: YearCount[];
+  author_stats: Array<{ nombre: string; total: number }>;
+  rows: Publication[];
 };
 
-export type PublicationYearStat = {
-  anio: number;
-  total: number;
+export type PersonRow = {
+  id: number;
+  nombre: string;
+  publications: number;
+  projects: number;
+  reports: number;
+  properties: number;
+  awards: number;
+  total_contributions: number;
+};
+
+export type PeopleSummary = {
+  metrics: {
+    total_people: number;
+    with_publications: number;
+    with_projects: number;
+    with_reports: number;
+    with_properties: number;
+    with_awards: number;
+    multi_domain_people: number;
+  };
+  domain_presence: Array<{ domain: string; people: number }>;
+  domain_mix: Array<{ active_domains: number; total_people: number }>;
+  rows: PersonRow[];
+};
+
+export type ProjectRow = {
+  codigo: string;
+  titulo_proyecto: string;
+  entidad_financiadora: string | null;
+  fecha_inicio: string;
+  fecha_fin: string | null;
+  financiacion: string | null;
+  comentarios: string | null;
+  researchers: number;
+};
+
+export type ProjectsSummary = {
+  metrics: {
+    total_projects: number;
+    active_projects: number;
+    funders: number;
+    first_start: string | null;
+    last_end: string | null;
+  };
+  start_years: YearCount[];
+  funders: Array<{ entidad_financiadora: string | null; total: number }>;
+  rows: ProjectRow[];
+};
+
+export type PropertyRow = {
+  id: number;
+  tipo: string;
+  nombre: string;
+  fecha_concesion: string | null;
+  fecha_solicitud: string | null;
+  pais: string | null;
+  num_registro: string | null;
+  num_solicitud: string | null;
+  entidades_titulares: string | null;
+  empresas_explotadoras: string | null;
+  descripcion: string | null;
+  researchers: number;
+};
+
+export type PropertySummary = {
+  metrics: {
+    total_records: number;
+    trademarks: number;
+    patents_and_software: number;
+    with_registration_number: number;
+    with_application_number: number;
+    countries: number;
+  };
+  type_stats: Array<{ tipo: string; total: number }>;
+  year_stats: YearCount[];
+  country_stats: Array<{ pais: string; total: number }>;
+  rows: PropertyRow[];
+};
+
+export type ReportRow = {
+  id: number;
+  titulo_informe: string;
+  anio: number | null;
+  descripcion: string | null;
+  autores: string;
+  author_count: number;
+};
+
+export type ReportsSummary = {
+  metrics: {
+    total_reports: number;
+    active_years: number;
+    first_year: number | null;
+    latest_year: number | null;
+    unique_authors: number;
+  };
+  year_stats: YearCount[];
+  author_stats: Array<{ nombre: string; total: number }>;
+  rows: ReportRow[];
+};
+
+export type OutreachRow = {
+  id: number;
+  titulo_actividad: string;
+  fecha_celebracion: string;
+  tipo_actividad: string;
+  ambito_geografico: string | null;
+  entidad_organizadora: string | null;
+  observaciones: string | null;
+};
+
+export type TrainingRow = {
+  id: number;
+  titulo: string;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  horas: string | null;
+  tipo_formacion: string;
+  entidad_acogedora: string | null;
+  ubicacion: string | null;
+};
+
+export type EngagementSummary = {
+  metrics: {
+    outreach_total: number;
+    training_total: number;
+    total_activities: number;
+    outreach_organizers: number;
+    training_hosts: number;
+  };
+  outreach_years: YearCount[];
+  outreach_types: Array<{ tipo_actividad: string; total: number }>;
+  outreach_scopes: Array<{ ambito_geografico: string; total: number }>;
+  training_types: Array<{ tipo_formacion: string; total: number }>;
+  training_locations: Array<{ ubicacion: string | null; total: number }>;
+  outreach_rows: OutreachRow[];
+  training_rows: TrainingRow[];
+};
+
+export type AwardRow = {
+  id: number;
+  titulo: string;
+  anio: number | null;
+  tipo_premio: string;
+  convocatoria: string | null;
+  categoria: string | null;
+  personal: string;
+};
+
+export type AwardsSummary = {
+  metrics: {
+    total_awards: number;
+    received_awards: number;
+    granted_awards: number;
+    first_year: number | null;
+    latest_year: number | null;
+    people_recognized: number;
+  };
+  year_stats: YearCount[];
+  type_stats: Array<{ tipo_premio: string; total: number }>;
+  people_stats: Array<{ nombre: string; total: number }>;
+  rows: AwardRow[];
+};
+
+export type ThesisRow = {
+  id: number;
+  titulo: string;
+  tipo_proyecto: string;
+  autor: string;
+  fecha_publicacion: string | null;
+  fecha_defensa: string | null;
+  director: string | null;
+  tutor: string | null;
+  descripcion: string | null;
+};
+
+export type ThesesSummary = {
+  metrics: {
+    total_theses: number;
+    thesis_types: number;
+    with_tutor: number;
+    first_defense: string | null;
+    latest_defense: string | null;
+  };
+  type_stats: Array<{ tipo_proyecto: string; total: number }>;
+  defense_years: YearCount[];
+  director_stats: Array<{ director: string | null; total: number }>;
+  rows: ThesisRow[];
 };
 
 async function getJson<T>(path: string): Promise<T> {
@@ -25,16 +233,36 @@ async function getJson<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function fetchPublications() {
-  return getJson<Publication[]>("/api/publications");
+export function fetchPublicationsSummary() {
+  return getJson<PublicationsSummary>("/api/insights/publications");
 }
 
-export function fetchPublicationTypeStats() {
-  return getJson<PublicationTypeStat[]>("/api/publications/stats/types");
+export function fetchPeopleSummary() {
+  return getJson<PeopleSummary>("/api/insights/people");
 }
 
-export function fetchPublicationYearStats() {
-  return getJson<PublicationYearStat[]>("/api/publications/stats/years");
+export function fetchProjectsSummary() {
+  return getJson<ProjectsSummary>("/api/insights/projects");
+}
+
+export function fetchPropertySummary() {
+  return getJson<PropertySummary>("/api/insights/property");
+}
+
+export function fetchReportsSummary() {
+  return getJson<ReportsSummary>("/api/insights/reports");
+}
+
+export function fetchEngagementSummary() {
+  return getJson<EngagementSummary>("/api/insights/engagement");
+}
+
+export function fetchAwardsSummary() {
+  return getJson<AwardsSummary>("/api/insights/awards");
+}
+
+export function fetchThesesSummary() {
+  return getJson<ThesesSummary>("/api/insights/theses");
 }
 
 export async function deletePublication(publicationId: number): Promise<void> {
