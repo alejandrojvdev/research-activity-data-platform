@@ -16,6 +16,7 @@ const TABS = [
 export function App() {
   const [activeTab, setActiveTab] = useState("Publicaciones");
   const [showImportPanel, setShowImportPanel] = useState(false);
+  const [dashboardRefreshToken, setDashboardRefreshToken] = useState(0);
 
   return (
     <div className="app-shell">
@@ -32,7 +33,9 @@ export function App() {
           >
             Importar datos
           </button>
-          {showImportPanel ? <UploadDropzone /> : null}
+          {showImportPanel ? (
+            <UploadDropzone onUploadComplete={() => setDashboardRefreshToken((current) => current + 1)} />
+          ) : null}
         </div>
       </header>
 
@@ -51,7 +54,7 @@ export function App() {
 
       <main className="content-panel">
         {activeTab === "Publicaciones" ? (
-          <PublicationsPage />
+          <PublicationsPage refreshToken={dashboardRefreshToken} />
         ) : (
           <section className="placeholder-card">
             <h2>{activeTab}</h2>

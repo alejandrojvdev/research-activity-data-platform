@@ -24,7 +24,11 @@ import {
 
 const PIE_COLORS = ["#b13c2e", "#d8852f", "#214f87", "#3a7d6f", "#8862b5", "#bc4c7b"];
 
-export function PublicationsPage() {
+type PublicationsPageProps = {
+  refreshToken?: number;
+};
+
+export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
   const [rows, setRows] = useState<Publication[]>([]);
   const [types, setTypes] = useState<PublicationTypeStat[]>([]);
   const [years, setYears] = useState<PublicationYearStat[]>([]);
@@ -74,7 +78,7 @@ export function PublicationsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshToken]);
 
   async function handleDelete(row: Publication) {
     const confirmed = window.confirm(

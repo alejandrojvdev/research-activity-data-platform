@@ -4,7 +4,12 @@ import pandas as pd
 
 from etl.load_core.loader import (
     _insert_divulgacion,
+    _insert_formacion,
+    _insert_divulgacion,
     _insert_informes,
+    _insert_pfe,
+    _insert_premios,
+    _insert_proyectos,
     _insert_propiedad,
     _insert_publicaciones,
 )
@@ -25,6 +30,22 @@ class FakeConn:
 
     def execute(self, sql, params=()):
         self.calls.append((sql, params))
+        if "RETURNING id" in sql:
+            row = {"id": self._next_id}
+            self._next_id += 1
+            return FakeCursor(row)
+        return FakeCursor()
+
+
+class ExistingRowConn(FakeConn):
+    def __init__(self, existing_sql_fragments: list[str]):
+        super().__init__()
+        self.existing_sql_fragments = existing_sql_fragments
+
+    def execute(self, sql, params=()):
+        self.calls.append((sql, params))
+        if any(fragment in sql for fragment in self.existing_sql_fragments):
+            return FakeCursor({"id": 999})
         if "RETURNING id" in sql:
             row = {"id": self._next_id}
             self._next_id += 1
@@ -58,7 +79,6 @@ def test_loader_persists_optional_excel_fields_into_core():
             {
                 "tipo_registro*": "Patente",
                 "nombre*": "Sistema X",
-                "ambito": "Internacional",
                 "descripcion": "Descripcion propiedad",
             }
         ]
@@ -95,8 +115,8 @@ def test_loader_persists_optional_excel_fields_into_core():
     assert publication_params[4] == "Revista CESyA"
 
     propiedad_sql, propiedad_params = _find_call(conn, "INSERT INTO core.propiedad_intelectual_software")
-    assert "ambito" in propiedad_sql
-    assert propiedad_params[3] == "Internacional"
+    assert "descripcion" in propiedad_sql
+    assert propiedad_params[3] == "Descripcion propiedad"
 
     informe_sql, informe_params = _find_call(conn, "INSERT INTO core.informe")
     assert "descripcion" in informe_sql
@@ -105,3 +125,85 @@ def test_loader_persists_optional_excel_fields_into_core():
     divulgacion_sql, divulgacion_params = _find_call(conn, "INSERT INTO core.actividad_divulgacion")
     assert "observaciones" in divulgacion_sql
     assert divulgacion_params[5] == "Con streaming"
+
+
+def test_loader_skips_inserting_rows_that_already_exist_in_core():
+    conn = ExistingRowConn(
+        [
+            "FROM core.publicacion",
+            "SELECT 1 AS id FROM core.proyecto",
+            "FROM core.propiedad_intelectual_software",
+            "FROM core.registro_marca",
+            "FROM core.informe",
+            "FROM core.premio",
+            "FROM core.proyecto_fin_estudios",
+            "FROM core.actividad_formacion",
+            "FROM core.actividad_divulgacion",
+        ]
+    )
+
+    _insert_publicaciones(
+        conn,
+        pd.DataFrame(
+            [{"titulo_publicacion*": "Titulo 1", "tipo_publicacion*": "Articulo", "anio": "2024", "doi": "10.1/test"}]
+        ),
+        person_cache={},
+        editorial_cache={},
+    )
+    _insert_proyectos(
+        conn,
+        pd.DataFrame(
+            [{"codigo_proyecto*": "P-1", "titulo_proyecto*": "Proyecto 1", "fecha_inicio*": "2024-01-01"}]
+        ),
+        person_cache={},
+    )
+    _insert_propiedad(
+        conn,
+        pd.DataFrame(
+            [{"tipo_registro*": "Marca", "nombre*": "Marca X", "marca_nacional": "SI"}]
+        ),
+        person_cache={},
+    )
+    _insert_informes(
+        conn,
+        pd.DataFrame(
+            [{"titulo_informe*": "Informe 1", "anio": "2024", "descripcion": "Descripcion informe"}]
+        ),
+        person_cache={},
+    )
+    _insert_premios(
+        conn,
+        pd.DataFrame(
+            [{"titulo_premio*": "Premio 1", "tipo_premio*": "Institucional", "anio": "2024"}]
+        ),
+        person_cache={},
+    )
+    _insert_pfe(
+        conn,
+        pd.DataFrame(
+            [{"titulo*": "TFE 1", "tipo_proyecto*": "TFG", "autor*": "Autor 1", "fecha_publicacion": "2024-01-01"}]
+        ),
+    )
+    _insert_formacion(
+        conn,
+        pd.DataFrame(
+            [{"titulo*": "Curso 1", "tipo_formacion*": "Curso", "fecha_inicio": "2024-01-01", "horas": "10"}]
+        ),
+    )
+    _insert_divulgacion(
+        conn,
+        pd.DataFrame(
+            [{"titulo_actividad*": "Charla 1", "fecha_celebracion": "2024-01-01", "tipo_actividad*": "Charla"}]
+        ),
+    )
+
+    insert_statements = [sql for sql, _ in conn.calls if sql.lstrip().startswith("INSERT INTO core.")]
+    assert all("INSERT INTO core.publicacion" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.proyecto (" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.propiedad_intelectual_software" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.registro_marca" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.informe" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.premio" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.proyecto_fin_estudios" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.actividad_formacion" not in sql for sql in insert_statements)
+    assert all("INSERT INTO core.actividad_divulgacion" not in sql for sql in insert_statements)

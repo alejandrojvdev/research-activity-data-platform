@@ -258,6 +258,197 @@ def _get_or_create_editorial(conn, cache: dict[str, int], nombre: str) -> int:
     return editorial_id
 
 
+def _fetch_existing_id(conn, sql: str, params: tuple[Any, ...]) -> int | None:
+    cur = conn.execute(sql, params)
+    row = cur.fetchone()
+    if row:
+        return int(row["id"])
+    return None
+
+
+def _find_existing_publicacion(
+    conn,
+    titulo: str,
+    tipo: str,
+    anio: int | None,
+    editorial_id: int | None,
+    revista_referencia: str | None,
+    doi: str | None,
+    isbn: str | None,
+    nipo: str | None,
+) -> int | None:
+    for field_name, field_value in (("doi", doi), ("isbn", isbn), ("nipo", nipo)):
+        if field_value:
+            found_id = _fetch_existing_id(
+                conn,
+                f"SELECT id FROM core.publicacion WHERE {field_name} = %s ORDER BY id LIMIT 1",
+                (field_value,),
+            )
+            if found_id is not None:
+                return found_id
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.publicacion
+        WHERE titulo_publicacion = %s
+          AND tipo_publicacion = %s
+          AND anio IS NOT DISTINCT FROM %s
+          AND editorial_id IS NOT DISTINCT FROM %s
+          AND revista_referencia IS NOT DISTINCT FROM %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (titulo, tipo, anio, editorial_id, revista_referencia),
+    )
+
+
+def _find_existing_informe(conn, titulo: str, anio: int | None, fecha_inicio: date | None, descripcion: str | None) -> int | None:
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.informe
+        WHERE titulo_informe = %s
+          AND anio IS NOT DISTINCT FROM %s
+          AND fecha_inicio IS NOT DISTINCT FROM %s
+          AND descripcion IS NOT DISTINCT FROM %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (titulo, anio, fecha_inicio, descripcion),
+    )
+
+
+def _find_existing_premio(
+    conn,
+    titulo: str,
+    anio: int | None,
+    tipo_premio: str,
+    convocatoria: str | None,
+    categoria: str | None,
+) -> int | None:
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.premio
+        WHERE titulo = %s
+          AND anio IS NOT DISTINCT FROM %s
+          AND tipo_premio = %s
+          AND convocatoria IS NOT DISTINCT FROM %s
+          AND categoria IS NOT DISTINCT FROM %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (titulo, anio, tipo_premio, convocatoria, categoria),
+    )
+
+
+def _find_existing_pfe(
+    conn,
+    titulo: str,
+    tipo_proyecto: str,
+    fecha_publicacion: date | None,
+    fecha_defensa: date | None,
+    autor: str,
+) -> int | None:
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.proyecto_fin_estudios
+        WHERE titulo = %s
+          AND tipo_proyecto = %s
+          AND fecha_publicacion IS NOT DISTINCT FROM %s
+          AND fecha_defensa IS NOT DISTINCT FROM %s
+          AND autor = %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (titulo, tipo_proyecto, fecha_publicacion, fecha_defensa, autor),
+    )
+
+
+def _find_existing_formacion(
+    conn,
+    titulo: str,
+    fecha_inicio: date | None,
+    fecha_fin: date | None,
+    horas: Decimal | None,
+    tipo_formacion: str,
+    entidad_acogedora: str | None,
+    ubicacion: str | None,
+) -> int | None:
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.actividad_formacion
+        WHERE titulo = %s
+          AND fecha_inicio IS NOT DISTINCT FROM %s
+          AND fecha_fin IS NOT DISTINCT FROM %s
+          AND horas IS NOT DISTINCT FROM %s
+          AND tipo_formacion = %s
+          AND entidad_acogedora IS NOT DISTINCT FROM %s
+          AND ubicacion IS NOT DISTINCT FROM %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (titulo, fecha_inicio, fecha_fin, horas, tipo_formacion, entidad_acogedora, ubicacion),
+    )
+
+
+def _find_existing_divulgacion(
+    conn,
+    titulo: str,
+    fecha: date,
+    tipo: str,
+    ambito: str | None,
+    entidad: str | None,
+    observaciones: str | None,
+) -> int | None:
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.actividad_divulgacion
+        WHERE titulo_actividad = %s
+          AND fecha_celebracion = %s
+          AND tipo_actividad = %s
+          AND ambito_geografico IS NOT DISTINCT FROM %s
+          AND entidad_organizadora IS NOT DISTINCT FROM %s
+          AND observaciones IS NOT DISTINCT FROM %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (titulo, fecha, tipo, ambito, entidad, observaciones),
+    )
+
+
+def _find_existing_registro_marca(
+    conn,
+    fecha: date | None,
+    tipo: str,
+    nombre: str,
+    marca_nacional: str | None,
+) -> int | None:
+    return _fetch_existing_id(
+        conn,
+        """
+        SELECT id
+        FROM core.registro_marca
+        WHERE fecha IS NOT DISTINCT FROM %s
+          AND tipo IS NOT DISTINCT FROM %s
+          AND nombre = %s
+          AND marca_nacional IS NOT DISTINCT FROM %s
+        ORDER BY id
+        LIMIT 1
+        """,
+        (fecha, tipo, nombre, marca_nacional),
+    )
+
+
 def _insert_publicaciones(conn, df: pd.DataFrame, person_cache: dict[str, int], editorial_cache: dict[str, int]) -> int:
     if df.empty:
         return 0
@@ -285,32 +476,53 @@ def _insert_publicaciones(conn, df: pd.DataFrame, person_cache: dict[str, int], 
         editorial_nombre = _value(row, c_editorial)
         if editorial_nombre:
             editorial_id = _get_or_create_editorial(conn, editorial_cache, editorial_nombre)
+        revista_referencia = _value(row, c_revista) or None
+        descripcion = _value(row, c_descripcion) or None
+        num_paginas = _parse_positive_int(_value(row, c_num_paginas))
+        propiedad_intelectual = _value(row, c_prop) or None
+        nipo = _value(row, c_nipo) or None
+        isbn = _value(row, c_isbn) or None
+        doi = _value(row, c_doi) or None
+        anio = _parse_year(_value(row, c_anio))
 
-        cur = conn.execute(
-            """
-            INSERT INTO core.publicacion (
-                titulo_publicacion, tipo_publicacion, anio, editorial_id, revista_referencia, descripcion,
-                num_paginas, propiedad_intelectual, nipo, isbn, doi
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING id
-            """,
-            (
-                titulo,
-                tipo,
-                _parse_year(_value(row, c_anio)),
-                editorial_id,
-                _value(row, c_revista) or None,
-                _value(row, c_descripcion) or None,
-                _parse_positive_int(_value(row, c_num_paginas)),
-                _value(row, c_prop) or None,
-                _value(row, c_nipo) or None,
-                _value(row, c_isbn) or None,
-                _value(row, c_doi) or None,
-            ),
+        pub_id = _find_existing_publicacion(
+            conn,
+            titulo,
+            tipo,
+            anio,
+            editorial_id,
+            revista_referencia,
+            doi,
+            isbn,
+            nipo,
         )
-        pub_id = int(cur.fetchone()["id"])
-        inserted += 1
+
+        if pub_id is None:
+            cur = conn.execute(
+                """
+                INSERT INTO core.publicacion (
+                    titulo_publicacion, tipo_publicacion, anio, editorial_id, revista_referencia, descripcion,
+                    num_paginas, propiedad_intelectual, nipo, isbn, doi
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    titulo,
+                    tipo,
+                    anio,
+                    editorial_id,
+                    revista_referencia,
+                    descripcion,
+                    num_paginas,
+                    propiedad_intelectual,
+                    nipo,
+                    isbn,
+                    doi,
+                ),
+            )
+            pub_id = int(cur.fetchone()["id"])
+            inserted += 1
 
         for nombre in _split_people(_value(row, c_autores)):
             person_id = _get_or_create_personal(conn, person_cache, nombre)
@@ -348,31 +560,30 @@ def _insert_proyectos(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
         if fecha_fin is not None and fecha_fin < fecha_inicio:
             continue
 
-        conn.execute(
-            """
-            INSERT INTO core.proyecto (
-                codigo, titulo_proyecto, entidad_financiadora, fecha_inicio, fecha_fin, financiacion, comentarios
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (codigo) DO UPDATE SET
-                titulo_proyecto = EXCLUDED.titulo_proyecto,
-                entidad_financiadora = EXCLUDED.entidad_financiadora,
-                fecha_inicio = EXCLUDED.fecha_inicio,
-                fecha_fin = EXCLUDED.fecha_fin,
-                financiacion = EXCLUDED.financiacion,
-                comentarios = EXCLUDED.comentarios
-            """,
-            (
-                codigo,
-                titulo,
-                _value(row, c_entidad) or None,
-                fecha_inicio,
-                fecha_fin,
-                _parse_decimal(_value(row, c_financiacion)),
-                _value(row, c_comentarios) or None,
-            ),
+        existing_project_id = _fetch_existing_id(
+            conn,
+            "SELECT 1 AS id FROM core.proyecto WHERE codigo = %s LIMIT 1",
+            (codigo,),
         )
-        inserted += 1
+        if existing_project_id is None:
+            conn.execute(
+                """
+                INSERT INTO core.proyecto (
+                    codigo, titulo_proyecto, entidad_financiadora, fecha_inicio, fecha_fin, financiacion, comentarios
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    codigo,
+                    titulo,
+                    _value(row, c_entidad) or None,
+                    fecha_inicio,
+                    fecha_fin,
+                    _parse_decimal(_value(row, c_financiacion)),
+                    _value(row, c_comentarios) or None,
+                ),
+            )
+            inserted += 1
 
         for nombre in _split_people(_value(row, c_personal)):
             person_id = _get_or_create_personal(conn, person_cache, nombre)
@@ -426,7 +637,6 @@ def _insert_propiedad(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
     c_tipo = _find_col(df, ["tipo_registro*", "tipo registro", "tipo"])
     c_nombre = _find_col(df, ["nombre*", "nombre"])
     c_fecha_con = _find_col(df, ["fecha_concesion", "fecha concesion"])
-    c_ambito = _find_col(df, ["ambito"])
     c_descripcion = _find_col(df, ["descripcion"])
     c_empresas = _find_col(df, ["empresas_explotadoras", "empresas explotadoras"])
     c_entidades = _find_col(df, ["entidades_titulares", "entidades titulares"])
@@ -454,17 +664,16 @@ def _insert_propiedad(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
             cur = conn.execute(
                 """
                 INSERT INTO core.propiedad_intelectual_software (
-                    tipo, nombre, fecha_concesion, ambito, descripcion, empresas_explotadoras, entidades_titulares,
+                    tipo, nombre, fecha_concesion, descripcion, empresas_explotadoras, entidades_titulares,
                     num_registro, num_solicitud, fecha_solicitud, pais
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
                     tipo,
                     nombre,
                     fecha_con,
-                    _value(row, c_ambito) or None,
                     _value(row, c_descripcion) or None,
                     _value(row, c_empresas) or None,
                     _value(row, c_entidades) or None,
@@ -490,13 +699,14 @@ def _insert_propiedad(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
 
         marca_nacional = _value(row, c_marca)
         if marca_nacional or "marca" in tipo.lower():
-            conn.execute(
-                """
-                INSERT INTO core.registro_marca (fecha, tipo, nombre, marca_nacional)
-                VALUES (%s, %s, %s, %s)
-                """,
-                (fecha_con, tipo, nombre, marca_nacional or None),
-            )
+            if _find_existing_registro_marca(conn, fecha_con, tipo, nombre, marca_nacional or None) is None:
+                conn.execute(
+                    """
+                    INSERT INTO core.registro_marca (fecha, tipo, nombre, marca_nacional)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (fecha_con, tipo, nombre, marca_nacional or None),
+                )
     return inserted
 
 
@@ -514,21 +724,26 @@ def _insert_informes(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> in
         titulo = _value(row, c_titulo)
         if not titulo:
             continue
-        cur = conn.execute(
-            """
-            INSERT INTO core.informe (titulo_informe, anio, fecha_inicio, descripcion)
-            VALUES (%s, %s, %s, %s)
-            RETURNING id
-            """,
-            (
-                titulo,
-                _parse_year(_value(row, c_anio)),
-                _parse_date(_value(row, c_fecha)),
-                _value(row, c_descripcion) or None,
-            ),
-        )
-        informe_id = int(cur.fetchone()["id"])
-        inserted += 1
+        anio = _parse_year(_value(row, c_anio))
+        fecha_inicio = _parse_date(_value(row, c_fecha))
+        descripcion = _value(row, c_descripcion) or None
+        informe_id = _find_existing_informe(conn, titulo, anio, fecha_inicio, descripcion)
+        if informe_id is None:
+            cur = conn.execute(
+                """
+                INSERT INTO core.informe (titulo_informe, anio, fecha_inicio, descripcion)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    titulo,
+                    anio,
+                    fecha_inicio,
+                    descripcion,
+                ),
+            )
+            informe_id = int(cur.fetchone()["id"])
+            inserted += 1
         for nombre in _split_people(_value(row, c_autores)):
             person_id = _get_or_create_personal(conn, person_cache, nombre)
             conn.execute(
@@ -558,22 +773,27 @@ def _insert_premios(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> int
         tipo = _value(row, c_tipo)
         if not titulo or not tipo:
             continue
-        cur = conn.execute(
-            """
-            INSERT INTO core.premio (titulo, anio, tipo_premio, convocatoria, categoria)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id
-            """,
-            (
-                titulo,
-                _parse_year(_value(row, c_anio)),
-                tipo,
-                _value(row, c_convocatoria) or None,
-                _value(row, c_categoria) or None,
-            ),
-        )
-        premio_id = int(cur.fetchone()["id"])
-        inserted += 1
+        anio = _parse_year(_value(row, c_anio))
+        convocatoria = _value(row, c_convocatoria) or None
+        categoria = _value(row, c_categoria) or None
+        premio_id = _find_existing_premio(conn, titulo, anio, tipo, convocatoria, categoria)
+        if premio_id is None:
+            cur = conn.execute(
+                """
+                INSERT INTO core.premio (titulo, anio, tipo_premio, convocatoria, categoria)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    titulo,
+                    anio,
+                    tipo,
+                    convocatoria,
+                    categoria,
+                ),
+            )
+            premio_id = int(cur.fetchone()["id"])
+            inserted += 1
         for nombre in _split_people(_value(row, c_personal)):
             person_id = _get_or_create_personal(conn, person_cache, nombre)
             conn.execute(
@@ -610,25 +830,26 @@ def _insert_pfe(conn, df: pd.DataFrame) -> int:
         fecha_def = _parse_date(_value(row, c_fecha_def))
         if fecha_pub is not None and fecha_def is not None and fecha_def < fecha_pub:
             continue
-        conn.execute(
-            """
-            INSERT INTO core.proyecto_fin_estudios (
-                titulo, tipo_proyecto, fecha_publicacion, fecha_defensa, autor, tutor, director, descripcion
+        if _find_existing_pfe(conn, titulo, tipo, fecha_pub, fecha_def, autor) is None:
+            conn.execute(
+                """
+                INSERT INTO core.proyecto_fin_estudios (
+                    titulo, tipo_proyecto, fecha_publicacion, fecha_defensa, autor, tutor, director, descripcion
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    titulo,
+                    tipo,
+                    fecha_pub,
+                    fecha_def,
+                    autor,
+                    _value(row, c_tutor) or None,
+                    _value(row, c_director) or None,
+                    _value(row, c_info) or None,
+                ),
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                titulo,
-                tipo,
-                fecha_pub,
-                fecha_def,
-                autor,
-                _value(row, c_tutor) or None,
-                _value(row, c_director) or None,
-                _value(row, c_info) or None,
-            ),
-        )
-        inserted += 1
+            inserted += 1
     return inserted
 
 
@@ -656,24 +877,27 @@ def _insert_formacion(conn, df: pd.DataFrame) -> int:
         horas = _parse_decimal(_value(row, c_horas))
         if horas is not None and horas <= 0:
             continue
-        conn.execute(
-            """
-            INSERT INTO core.actividad_formacion (
-                titulo, fecha_inicio, fecha_fin, horas, tipo_formacion, entidad_acogedora, ubicacion
+        entidad = _value(row, c_entidad) or None
+        ubicacion = _value(row, c_ubicacion) or None
+        if _find_existing_formacion(conn, titulo, fecha_inicio, fecha_fin, horas, tipo, entidad, ubicacion) is None:
+            conn.execute(
+                """
+                INSERT INTO core.actividad_formacion (
+                    titulo, fecha_inicio, fecha_fin, horas, tipo_formacion, entidad_acogedora, ubicacion
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    titulo,
+                    fecha_inicio,
+                    fecha_fin,
+                    horas,
+                    tipo,
+                    entidad,
+                    ubicacion,
+                ),
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                titulo,
-                fecha_inicio,
-                fecha_fin,
-                horas,
-                tipo,
-                _value(row, c_entidad) or None,
-                _value(row, c_ubicacion) or None,
-            ),
-        )
-        inserted += 1
+            inserted += 1
     return inserted
 
 
@@ -694,24 +918,28 @@ def _insert_divulgacion(conn, df: pd.DataFrame) -> int:
         fecha = _parse_date(_value(row, c_fecha))
         if not titulo or not tipo or fecha is None:
             continue
-        conn.execute(
-            """
-            INSERT INTO core.actividad_divulgacion (
-                titulo_actividad, fecha_celebracion, tipo_actividad, ambito_geografico, entidad_organizadora,
-                observaciones
+        ambito = _value(row, c_ambito) or None
+        entidad = _value(row, c_entidad) or None
+        observaciones = _value(row, c_observaciones) or None
+        if _find_existing_divulgacion(conn, titulo, fecha, tipo, ambito, entidad, observaciones) is None:
+            conn.execute(
+                """
+                INSERT INTO core.actividad_divulgacion (
+                    titulo_actividad, fecha_celebracion, tipo_actividad, ambito_geografico, entidad_organizadora,
+                    observaciones
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    titulo,
+                    fecha,
+                    tipo,
+                    ambito,
+                    entidad,
+                    observaciones,
+                ),
             )
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            (
-                titulo,
-                fecha,
-                tipo,
-                _value(row, c_ambito) or None,
-                _value(row, c_entidad) or None,
-                _value(row, c_observaciones) or None,
-            ),
-        )
-        inserted += 1
+            inserted += 1
     return inserted
 
 
@@ -769,7 +997,7 @@ def _ensure_core_optional_columns(conn) -> None:
     conn.execute(
         """
         ALTER TABLE core.propiedad_intelectual_software
-          ADD COLUMN IF NOT EXISTS ambito TEXT
+          DROP COLUMN IF EXISTS ambito
         """
     )
     conn.execute(

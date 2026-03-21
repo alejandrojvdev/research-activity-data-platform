@@ -7,7 +7,11 @@ type UploadResult = {
   issues: Array<{ sheet: string; row: number; column: string; message: string }>;
 };
 
-export function UploadDropzone() {
+type UploadDropzoneProps = {
+  onUploadComplete?: (result: UploadResult) => void;
+};
+
+export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
   const [status, setStatus] = useState<string>("Arrastra un Excel o haz clic para cargarlo");
 
   const onDrop = async (acceptedFiles: File[]) => {
@@ -30,6 +34,7 @@ export function UploadDropzone() {
       }
       const result = (await response.json()) as UploadResult;
       setStatus(`Carga completada. Insertados: ${result.inserted_rows}. Incidencias: ${result.issues.length}`);
+      onUploadComplete?.(result);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Error subiendo el fichero");
     }
