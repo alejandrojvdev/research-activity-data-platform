@@ -266,6 +266,7 @@ def _insert_publicaciones(conn, df: pd.DataFrame, person_cache: dict[str, int], 
     c_tipo = _find_col(df, ["tipo_publicacion*", "tipo publicacion", "tipo"])
     c_anio = _find_col(df, ["anio", "ano"])
     c_editorial = _find_col(df, ["editorial"])
+    c_revista = _find_col(df, ["revista_referencia", "revista referencia"])
     c_descripcion = _find_col(df, ["descripcion"])
     c_num_paginas = _find_col(df, ["num_paginas", "num paginas", "numero paginas", "paginas"])
     c_prop = _find_col(df, ["propiedad_intelectual"])
@@ -288,10 +289,10 @@ def _insert_publicaciones(conn, df: pd.DataFrame, person_cache: dict[str, int], 
         cur = conn.execute(
             """
             INSERT INTO core.publicacion (
-                titulo_publicacion, tipo_publicacion, anio, editorial_id, descripcion, num_paginas,
-                propiedad_intelectual, nipo, isbn, doi
+                titulo_publicacion, tipo_publicacion, anio, editorial_id, revista_referencia, descripcion,
+                num_paginas, propiedad_intelectual, nipo, isbn, doi
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
             (
@@ -299,6 +300,7 @@ def _insert_publicaciones(conn, df: pd.DataFrame, person_cache: dict[str, int], 
                 tipo,
                 _parse_year(_value(row, c_anio)),
                 editorial_id,
+                _value(row, c_revista) or None,
                 _value(row, c_descripcion) or None,
                 _parse_positive_int(_value(row, c_num_paginas)),
                 _value(row, c_prop) or None,
@@ -424,6 +426,7 @@ def _insert_propiedad(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
     c_tipo = _find_col(df, ["tipo_registro*", "tipo registro", "tipo"])
     c_nombre = _find_col(df, ["nombre*", "nombre"])
     c_fecha_con = _find_col(df, ["fecha_concesion", "fecha concesion"])
+    c_ambito = _find_col(df, ["ambito"])
     c_descripcion = _find_col(df, ["descripcion"])
     c_empresas = _find_col(df, ["empresas_explotadoras", "empresas explotadoras"])
     c_entidades = _find_col(df, ["entidades_titulares", "entidades titulares"])
@@ -451,16 +454,17 @@ def _insert_propiedad(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
             cur = conn.execute(
                 """
                 INSERT INTO core.propiedad_intelectual_software (
-                    tipo, nombre, fecha_concesion, descripcion, empresas_explotadoras, entidades_titulares,
+                    tipo, nombre, fecha_concesion, ambito, descripcion, empresas_explotadoras, entidades_titulares,
                     num_registro, num_solicitud, fecha_solicitud, pais
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
                     tipo,
                     nombre,
                     fecha_con,
+                    _value(row, c_ambito) or None,
                     _value(row, c_descripcion) or None,
                     _value(row, c_empresas) or None,
                     _value(row, c_entidades) or None,
@@ -504,6 +508,7 @@ def _insert_informes(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> in
     c_anio = _find_col(df, ["anio", "ano"])
     c_fecha = _find_col(df, ["fecha_inicio", "fecha inicio"])
     c_autores = _find_col(df, ["autores"])
+    c_descripcion = _find_col(df, ["descripcion"])
 
     for _, row in df.iterrows():
         titulo = _value(row, c_titulo)
@@ -511,14 +516,15 @@ def _insert_informes(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> in
             continue
         cur = conn.execute(
             """
-            INSERT INTO core.informe (titulo_informe, anio, fecha_inicio)
-            VALUES (%s, %s, %s)
+            INSERT INTO core.informe (titulo_informe, anio, fecha_inicio, descripcion)
+            VALUES (%s, %s, %s, %s)
             RETURNING id
             """,
             (
                 titulo,
                 _parse_year(_value(row, c_anio)),
                 _parse_date(_value(row, c_fecha)),
+                _value(row, c_descripcion) or None,
             ),
         )
         informe_id = int(cur.fetchone()["id"])
@@ -680,6 +686,7 @@ def _insert_divulgacion(conn, df: pd.DataFrame) -> int:
     c_tipo = _find_col(df, ["tipo_actividad*", "tipo actividad"])
     c_ambito = _find_col(df, ["ambito_geografico", "ambito geografico"])
     c_entidad = _find_col(df, ["entidad_organizadora", "entidad organizadora"])
+    c_observaciones = _find_col(df, ["observaciones"])
 
     for _, row in df.iterrows():
         titulo = _value(row, c_titulo)
@@ -690,9 +697,10 @@ def _insert_divulgacion(conn, df: pd.DataFrame) -> int:
         conn.execute(
             """
             INSERT INTO core.actividad_divulgacion (
-                titulo_actividad, fecha_celebracion, tipo_actividad, ambito_geografico, entidad_organizadora
+                titulo_actividad, fecha_celebracion, tipo_actividad, ambito_geografico, entidad_organizadora,
+                observaciones
             )
-            VALUES (%s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (
                 titulo,
@@ -700,6 +708,7 @@ def _insert_divulgacion(conn, df: pd.DataFrame) -> int:
                 tipo,
                 _value(row, c_ambito) or None,
                 _value(row, c_entidad) or None,
+                _value(row, c_observaciones) or None,
             ),
         )
         inserted += 1
@@ -750,6 +759,27 @@ def _ensure_core_initialized(conn) -> None:
         raise RuntimeError("No se pudo inicializar el esquema core.")
 
 
+def _ensure_core_optional_columns(conn) -> None:
+    conn.execute(
+        """
+        ALTER TABLE core.informe
+          ADD COLUMN IF NOT EXISTS descripcion TEXT
+        """
+    )
+    conn.execute(
+        """
+        ALTER TABLE core.propiedad_intelectual_software
+          ADD COLUMN IF NOT EXISTS ambito TEXT
+        """
+    )
+    conn.execute(
+        """
+        ALTER TABLE core.actividad_divulgacion
+          ADD COLUMN IF NOT EXISTS observaciones TEXT
+        """
+    )
+
+
 def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
     """Carga tablas core a partir de dataframes ya validados/filtrados."""
     editorial_cache: dict[str, int] = {}
@@ -757,6 +787,7 @@ def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
 
     with psycopg.connect(settings.db_dsn, row_factory=dict_row, autocommit=True) as conn:
         _ensure_core_initialized(conn)
+        _ensure_core_optional_columns(conn)
         _merge_existing_personal_duplicates(conn)
         _ensure_personal_unique_constraint(conn)
         person_cache = _build_person_cache(conn)

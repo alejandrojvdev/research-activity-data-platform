@@ -78,7 +78,7 @@ export function PublicationsPage() {
 
   async function handleDelete(row: Publication) {
     const confirmed = window.confirm(
-      `Se eliminara la publicacion "${row.titulo_publicacion}". Deseas continuar?`,
+      `Se eliminará la publicación "${row.titulo_publicacion}". ¿Deseas continuar?`,
     );
     if (!confirmed) {
       return;
@@ -91,7 +91,7 @@ export function PublicationsPage() {
       setSelectedPublicationId(null);
       await loadDashboard();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo eliminar la publicacion");
+      setError(err instanceof Error ? err.message : "No se pudo eliminar la publicación");
     } finally {
       setDeletingId(null);
     }
@@ -128,9 +128,9 @@ export function PublicationsPage() {
           <table>
             <thead>
               <tr>
-                <th>Titulo</th>
+                <th>Título</th>
                 <th>Tipo</th>
-                <th>Anio</th>
+                <th>Año</th>
               </tr>
             </thead>
             <tbody>
@@ -152,7 +152,7 @@ export function PublicationsPage() {
 
       <article className="card pie-card">
         <div className="card-heading">
-          <h2>Distribucion de publicaciones por tipo</h2>
+          <h2>Distribución de publicaciones por tipo</h2>
         </div>
         <div className="chart-area pie-layout">
           <ResponsiveContainer width="55%" height={280}>
@@ -179,7 +179,7 @@ export function PublicationsPage() {
 
       <article className="card bar-card">
         <div className="card-heading">
-          <h2>Evolucion del numero de publicaciones por anio</h2>
+          <h2>Evolución del número de publicaciones por año</h2>
         </div>
         <div className="chart-area">
           <ResponsiveContainer width="100%" height={320}>

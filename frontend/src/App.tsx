@@ -8,7 +8,7 @@ const TABS = [
   "Autores",
   "Patentes y marcas",
   "Informes",
-  "Divulgacion y formacion",
+  "Divulgación y formación",
   "Premios",
   "TFEs",
 ];
@@ -55,7 +55,7 @@ export function App() {
         ) : (
           <section className="placeholder-card">
             <h2>{activeTab}</h2>
-            <p>Seccion reservada para la siguiente iteracion del prototipo.</p>
+            <p>Sección reservada para la siguiente iteración del prototipo.</p>
           </section>
         )}
       </main>
