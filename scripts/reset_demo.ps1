@@ -1,15 +1,56 @@
 param(
     [switch]$LoadSample = $true,
-    [string]$SampleFile = "/app/data/raw/data.xlsx"
+    [string]$SampleFile = "/app/data/raw/data.xlsx",
+    [switch]$ForceBuild
 )
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "Parando y eliminando servicios y volumenes..." -ForegroundColor Cyan
-docker compose down -v
+function Test-LocalComposeImage {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ImageName
+    )
 
-Write-Host "Reconstruyendo y levantando el despliegue completo..." -ForegroundColor Cyan
-docker compose up --build -d
+    docker image inspect $ImageName *> $null
+    return $LASTEXITCODE -eq 0
+}
+
+function Invoke-DockerCompose {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+
+    & docker compose @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "docker compose $($Arguments -join ' ') ha fallado."
+    }
+}
+
+Write-Host "Parando y eliminando servicios y volumenes..." -ForegroundColor Cyan
+Invoke-DockerCompose -Arguments @("down", "-v")
+
+if ($ForceBuild) {
+    Write-Host "Reconstruyendo y levantando el despliegue completo..." -ForegroundColor Cyan
+    Invoke-DockerCompose -Arguments @("up", "--build", "-d")
+} else {
+    Write-Host "Intentando reconstruir el despliegue..." -ForegroundColor Cyan
+    try {
+        Invoke-DockerCompose -Arguments @("up", "--build", "-d")
+    } catch {
+        $hasApiImage = Test-LocalComposeImage "app-api:latest"
+        $hasFrontendImage = Test-LocalComposeImage "app-frontend:latest"
+
+        if (-not ($hasApiImage -and $hasFrontendImage)) {
+            throw
+        }
+
+        Write-Warning "La reconstruccion ha fallado, normalmente por conectividad con Docker Hub."
+        Write-Warning "Se reutilizaran las imagenes locales app-api:latest y app-frontend:latest."
+        Invoke-DockerCompose -Arguments @("up", "-d")
+    }
+}
 
 Write-Host "Esperando a que la API este disponible..." -ForegroundColor Cyan
 $maxAttempts = 30
@@ -30,7 +71,10 @@ for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
 
 if ($LoadSample) {
     Write-Host "Cargando datos de ejemplo desde $SampleFile ..." -ForegroundColor Cyan
-    docker compose exec api python /app/scripts/etl_run.py --file $SampleFile
+    & docker compose exec api python /app/scripts/etl_run.py --file $SampleFile
+    if ($LASTEXITCODE -ne 0) {
+        throw "La carga de datos de ejemplo ha fallado."
+    }
 }
 
 Write-Host "Despliegue reinicializado correctamente." -ForegroundColor Green

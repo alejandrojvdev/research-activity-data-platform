@@ -111,27 +111,82 @@ def _parse_positive_int(raw: str) -> int | None:
     return parsed
 
 
-def _split_people(raw: str) -> list[str]:
-    text = raw.replace("\n", ",").replace(";", ",").strip()
-    if not text:
-        return []
-    chunks = text.split(",")
-    result: list[str] = []
-    for chunk in chunks:
-        name = chunk.strip(" ,;")
-        if name:
-            result.append(_canonical_person_name(name))
-    return result
+def _clean_person_fragment(value: str) -> str:
+    text = unicodedata.normalize("NFKC", str(value))
+    text = re.sub(r"[\u2018\u2019'`]+", "", text)
+    text = re.sub(r"[-/]+", " ", text)
+    text = re.sub(r"[.]+", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip(" ,;")
 
 
 def _canonical_person_name(nombre: str) -> str:
-    return re.sub(r"\s+", " ", nombre.strip()).upper()
+    return _clean_person_fragment(nombre).upper()
 
 
 def _person_key(nombre: str) -> str:
     normalized = unicodedata.normalize("NFKD", _canonical_person_name(nombre))
     without_accents = "".join(ch for ch in normalized if not unicodedata.combining(ch))
-    return without_accents
+    cleaned = re.sub(r"[^A-Z0-9]+", " ", without_accents)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _looks_like_inverted_name(left: str, right: str) -> bool:
+    left_clean = _clean_person_fragment(left)
+    right_clean = _clean_person_fragment(right)
+    if not left_clean or not right_clean:
+        return False
+    left_tokens = left_clean.split()
+    right_tokens = right_clean.split()
+    if len(left_tokens) > 4 or len(right_tokens) > 4:
+        return False
+    if len(right_tokens) == 1 and len(right_tokens[0]) == 1:
+        return True
+    if all(token.isupper() for token in left_tokens):
+        return True
+    return False
+
+
+def _split_people_from_chunk(raw: str) -> list[str]:
+    text = _clean_person_fragment(raw)
+    if not text:
+        return []
+    chunks = [chunk.strip() for chunk in text.split(",") if chunk.strip()]
+    if len(chunks) == 2 and _looks_like_inverted_name(chunks[0], chunks[1]):
+        return [_canonical_person_name(f"{chunks[1]} {chunks[0]}")]
+    if len(chunks) > 2 and len(chunks) % 2 == 0:
+        pairs = [(chunks[index], chunks[index + 1]) for index in range(0, len(chunks), 2)]
+        if all(_looks_like_inverted_name(left, right) for left, right in pairs):
+            return [_canonical_person_name(f"{right} {left}") for left, right in pairs]
+    result: list[str] = []
+    for chunk in chunks or [text]:
+        name = _canonical_person_name(chunk)
+        if name:
+            result.append(name)
+    return result
+
+
+def _split_people(raw: str) -> list[str]:
+    text = str(raw).replace("\r", "\n").strip()
+    if not text:
+        return []
+    top_level = [chunk.strip() for chunk in re.split(r"[;\n]+", text) if chunk.strip()]
+    if not top_level:
+        top_level = [text]
+
+    result: list[str] = []
+    for chunk in top_level:
+        result.extend(_split_people_from_chunk(chunk))
+
+    seen: set[str] = set()
+    deduped: list[str] = []
+    for name in result:
+        key = _person_key(name)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        deduped.append(name)
+    return deduped
 
 
 def _build_person_cache(conn) -> dict[str, int]:
@@ -142,7 +197,30 @@ def _build_person_cache(conn) -> dict[str, int]:
         person_id = int(row["id"])
         if key not in cache or person_id < cache[key]:
             cache[key] = person_id
+    cur = conn.execute("SELECT id_personal, alias_normalizado FROM core.personal_alias")
+    for row in cur.fetchall():
+        key = str(row["alias_normalizado"]).strip()
+        if not key:
+            continue
+        person_id = int(row["id_personal"])
+        if key not in cache or person_id < cache[key]:
+            cache[key] = person_id
     return cache
+
+
+def _register_person_alias(conn, person_id: int, alias_original: str) -> None:
+    alias_original = str(alias_original).strip()
+    alias_normalizado = _person_key(alias_original)
+    if not alias_original or not alias_normalizado:
+        return
+    conn.execute(
+        """
+        INSERT INTO core.personal_alias (id_personal, alias_original, alias_normalizado)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (alias_normalizado) DO NOTHING
+        """,
+        (person_id, alias_original, alias_normalizado),
+    )
 
 
 def _merge_existing_personal_duplicates(conn) -> None:
@@ -185,6 +263,20 @@ def _merge_existing_personal_duplicates(conn) -> None:
                     f"DELETE FROM {table_name} WHERE id_personal = %s",
                     (dup_id,),
                 )
+            conn.execute(
+                """
+                UPDATE core.personal_alias
+                SET id_personal = %s
+                WHERE id_personal = %s
+                  AND alias_normalizado NOT IN (
+                    SELECT alias_normalizado
+                    FROM core.personal_alias
+                    WHERE id_personal = %s
+                  )
+                """,
+                (canonical_id, dup_id, canonical_id),
+            )
+            conn.execute("DELETE FROM core.personal_alias WHERE id_personal = %s", (dup_id,))
             conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (dup_id,))
 
 
@@ -212,15 +304,50 @@ def _ensure_personal_unique_constraint(conn) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS core.personal_alias (
+          id BIGSERIAL PRIMARY KEY,
+          id_personal BIGINT NOT NULL REFERENCES core.personal_investigacion(id) ON DELETE CASCADE,
+          alias_original TEXT NOT NULL,
+          alias_normalizado TEXT NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT NOW()
+        )
+        """
+    )
+    conn.execute(
+        """
+        DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1
+            FROM pg_constraint
+            WHERE conname = 'uq_personal_alias_normalizado'
+          ) THEN
+            ALTER TABLE core.personal_alias
+            ADD CONSTRAINT uq_personal_alias_normalizado UNIQUE (alias_normalizado);
+          END IF;
+        END $$;
+        """
+    )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_personal_alias_id_personal
+        ON core.personal_alias (id_personal)
+        """
+    )
 
 
 def _get_or_create_personal(conn, cache: dict[str, int], nombre: str) -> int:
     canonical_name = _canonical_person_name(nombre)
-    key = _person_key(canonical_name)
+    key = _person_key(nombre)
     if not key:
         raise ValueError("Nombre de personal vacio tras normalizacion.")
     if key in cache:
-        return cache[key]
+        person_id = cache[key]
+        _register_person_alias(conn, person_id, nombre)
+        _register_person_alias(conn, person_id, canonical_name)
+        return person_id
 
     cur = conn.execute(
         "SELECT id FROM core.personal_investigacion WHERE nombre = %s ORDER BY id LIMIT 1",
@@ -228,8 +355,12 @@ def _get_or_create_personal(conn, cache: dict[str, int], nombre: str) -> int:
     )
     row = cur.fetchone()
     if row:
-        cache[key] = int(row["id"])
-        return cache[key]
+        person_id = int(row["id"])
+        cache[key] = person_id
+        cache[_person_key(canonical_name)] = person_id
+        _register_person_alias(conn, person_id, nombre)
+        _register_person_alias(conn, person_id, canonical_name)
+        return person_id
 
     cur = conn.execute(
         "INSERT INTO core.personal_investigacion (nombre) VALUES (%s) RETURNING id",
@@ -237,6 +368,9 @@ def _get_or_create_personal(conn, cache: dict[str, int], nombre: str) -> int:
     )
     person_id = int(cur.fetchone()["id"])
     cache[key] = person_id
+    cache[_person_key(canonical_name)] = person_id
+    _register_person_alias(conn, person_id, nombre)
+    _register_person_alias(conn, person_id, canonical_name)
     return person_id
 
 
@@ -1016,8 +1150,8 @@ def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
     with psycopg.connect(settings.db_dsn, row_factory=dict_row, autocommit=True) as conn:
         _ensure_core_initialized(conn)
         _ensure_core_optional_columns(conn)
-        _merge_existing_personal_duplicates(conn)
         _ensure_personal_unique_constraint(conn)
+        _merge_existing_personal_duplicates(conn)
         person_cache = _build_person_cache(conn)
         per_sheet["PUBLICACIONES"] = _insert_publicaciones(
             conn,

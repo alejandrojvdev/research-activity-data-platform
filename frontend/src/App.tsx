@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import uc3mLogo from "./assets/logo-uc3m.png";
+import { UploadDropzone } from "./components/UploadDropzone";
 import { AwardsPage } from "./pages/AwardsPage";
 import { AuthorsPage } from "./pages/AuthorsPage";
 import { EngagementPage } from "./pages/EngagementPage";
@@ -8,7 +10,6 @@ import { PropertyPage } from "./pages/PropertyPage";
 import { PublicationsPage } from "./pages/PublicationsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { ThesesPage } from "./pages/ThesesPage";
-import { UploadDropzone } from "./components/UploadDropzone";
 
 const TABS = [
   "Publicaciones",
@@ -29,14 +30,15 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="hero">
+        <div className="hero-logo-panel">
+          <img src={uc3mLogo} alt="Logo de la Universidad Carlos III de Madrid" className="hero-logo-image" />
+        </div>
+
         <div className="hero-copy">
           <p className="eyebrow">Universidad Carlos III de Madrid</p>
           <h1>Plataforma de Visualización de Datos CESyA</h1>
-          <p className="hero-summary">
-            El diseño de pestañas nace del dato real: producción científica, autoría transversal, cartera de proyectos,
-            activos registrados, informes, divulgación, premios y tesis.
-          </p>
         </div>
+
         <div className="hero-actions">
           <button
             className={showImportPanel ? "import-toggle active" : "import-toggle"}

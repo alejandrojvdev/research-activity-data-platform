@@ -10,14 +10,16 @@ type DataTableProps<T> = {
   title: string;
   rows: T[];
   columns: Array<Column<T>>;
+  actions?: ReactNode;
 };
 
-export function DataTable<T>({ title, rows, columns }: DataTableProps<T>) {
+export function DataTable<T>({ title, rows, columns, actions }: DataTableProps<T>) {
   return (
     <article className="card table-card full-span">
       <div className="card-heading">
         <h2>{title}</h2>
       </div>
+      {actions ? <div className="table-toolbar">{actions}</div> : null}
       <div className="table-wrapper">
         <table>
           <thead>

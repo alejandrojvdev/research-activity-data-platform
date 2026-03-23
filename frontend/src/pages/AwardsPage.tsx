@@ -14,6 +14,7 @@ import {
 
 import { fetchAwardsSummary, type AwardsSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
+import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { formatText } from "../utils/formatters";
 
@@ -114,17 +115,7 @@ export function AwardsPage() {
           <div className="card-heading">
             <h2>Personas premiadas con mayor recurrencia</h2>
           </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={data?.people_stats ?? []} layout="vertical" margin={{ left: 12, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} />
-                <YAxis type="category" dataKey="nombre" width={180} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#b13c2e" radius={[0, 8, 8, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <HorizontalBarChart data={data?.people_stats ?? []} labelKey="nombre" valueKey="total" color="#b13c2e" />
         </article>
       </div>
 

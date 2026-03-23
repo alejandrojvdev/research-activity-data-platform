@@ -14,6 +14,7 @@ import {
 
 import { fetchThesesSummary, type ThesesSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
+import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { formatDate, formatText, truncate } from "../utils/formatters";
 
@@ -113,17 +114,13 @@ export function ThesesPage() {
           <div className="card-heading">
             <h2>Direcciones más frecuentes</h2>
           </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={data?.director_stats ?? []} layout="vertical" margin={{ left: 12, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} />
-                <YAxis type="category" dataKey="director" width={220} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#3a7d6f" radius={[0, 8, 8, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <HorizontalBarChart
+            data={data?.director_stats ?? []}
+            labelKey="director"
+            valueKey="total"
+            color="#3a7d6f"
+            labelWidth={240}
+          />
         </article>
       </div>
 

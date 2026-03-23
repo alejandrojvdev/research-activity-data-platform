@@ -168,8 +168,10 @@ La aplicacion ya puede desplegarse completamente con Docker usando tres servicio
 Desde la raiz de `app/`:
 
 ```bash
-docker compose up --build -d
+docker compose up -d
 ```
+
+Usa `--build` solo cuando hayas cambiado dependencias o necesites reconstruir imagenes. Si Docker no puede alcanzar Docker Hub, `docker compose up -d` seguira funcionando siempre que ya existan las imagenes locales `app-api` y `app-frontend`.
 
 ### URLs de acceso
 
@@ -217,7 +219,7 @@ Para dejar la demo en un estado reproducible desde cero:
 Ese script hace lo siguiente:
 
 1. `docker compose down -v`
-2. `docker compose up --build -d`
+2. `docker compose up -d` (o `.\scripts\reset_demo.ps1 -ForceBuild` si necesitas forzar reconstruccion)
 3. espera a que la API responda en `http://127.0.0.1:8000/health`
 4. recarga el fichero inicial `data/raw/data.xlsx` en la base
 

@@ -11,6 +11,7 @@ import {
 
 import { fetchProjectsSummary, type ProjectsSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
+import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { formatDate, formatText } from "../utils/formatters";
 
@@ -81,17 +82,13 @@ export function ProjectsPage() {
           <div className="card-heading">
             <h2>Financiadores</h2>
           </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={(data?.funders ?? []).slice(0, 8)} layout="vertical" margin={{ left: 12, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} />
-                <YAxis type="category" dataKey="entidad_financiadora" width={180} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#d8852f" radius={[0, 8, 8, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <HorizontalBarChart
+            data={(data?.funders ?? []).slice(0, 8)}
+            labelKey="entidad_financiadora"
+            valueKey="total"
+            color="#d8852f"
+            labelWidth={220}
+          />
         </article>
       </div>
 

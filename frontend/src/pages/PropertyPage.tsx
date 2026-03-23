@@ -44,6 +44,9 @@ export function PropertyPage() {
     };
   }, []);
 
+  const patentRows = data?.patent_rows ?? [];
+  const trademarkRows = data?.trademark_rows ?? [];
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
@@ -129,16 +132,30 @@ export function PropertyPage() {
       </div>
 
       <DataTable
-        title="Detalle de propiedad intelectual"
-        rows={data?.rows ?? []}
+        title="Patentes y registros de software"
+        rows={patentRows}
         columns={[
           { key: "name", label: "Nombre", render: (row) => row.nombre },
           { key: "type", label: "Tipo", render: (row) => row.tipo },
           { key: "country", label: "País", render: (row) => formatText(row.pais) },
           { key: "grant", label: "Concesión", render: (row) => formatDate(row.fecha_concesion) },
+          { key: "application_date", label: "Solicitud", render: (row) => formatDate(row.fecha_solicitud) },
           { key: "registry", label: "Registro", render: (row) => formatText(row.num_registro) },
+          { key: "request", label: "Nº solicitud", render: (row) => formatText(row.num_solicitud) },
           { key: "holders", label: "Titulares", render: (row) => truncate(row.entidades_titulares, 90) },
+          { key: "companies", label: "Empresas explotadoras", render: (row) => truncate(row.empresas_explotadoras, 90) },
           { key: "desc", label: "Descripción", render: (row) => truncate(row.descripcion, 110) },
+        ]}
+      />
+
+      <DataTable
+        title="Registros de marca"
+        rows={trademarkRows}
+        columns={[
+          { key: "name", label: "Nombre", render: (row) => row.nombre },
+          { key: "type", label: "Tipo", render: (row) => row.tipo },
+          { key: "date", label: "Fecha", render: (row) => formatDate(row.fecha) },
+          { key: "marca", label: "Marca nacional", render: (row) => formatText(row.marca_nacional) },
         ]}
       />
     </section>

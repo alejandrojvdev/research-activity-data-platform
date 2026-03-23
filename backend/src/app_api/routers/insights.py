@@ -47,11 +47,11 @@ def publications_summary(
     year_stats = _rows(
         conn.execute(
             """
-            SELECT anio, COUNT(*)::INTEGER AS total
+            SELECT anio AS year, COUNT(*)::INTEGER AS total
             FROM core.publicacion
             WHERE anio IS NOT NULL
-            GROUP BY anio
-            ORDER BY anio ASC
+            GROUP BY year
+            ORDER BY year ASC
             """
         )
     )
@@ -64,6 +64,18 @@ def publications_summary(
             GROUP BY pi.nombre
             ORDER BY total DESC, pi.nombre ASC
             LIMIT 10
+            """
+        )
+    )
+    editorial_stats = _rows(
+        conn.execute(
+            """
+            SELECT COALESCE(e.nombre, 'Sin editorial') AS editorial, COUNT(*)::INTEGER AS total
+            FROM core.publicacion p
+            LEFT JOIN core.editorial e ON e.id = p.editorial_id
+            GROUP BY COALESCE(e.nombre, 'Sin editorial')
+            ORDER BY total DESC, editorial ASC
+            LIMIT 12
             """
         )
     )
@@ -92,6 +104,7 @@ def publications_summary(
         "type_stats": type_stats,
         "year_stats": year_stats,
         "author_stats": author_stats,
+        "editorial_stats": editorial_stats,
         "rows": rows,
     }
 
@@ -353,7 +366,7 @@ def property_summary(
             """
         )
     )
-    rows = _rows(
+    patent_rows = _rows(
         conn.execute(
             """
             SELECT
@@ -376,12 +389,27 @@ def property_summary(
             """
         )
     )
+    trademark_rows = _rows(
+        conn.execute(
+            """
+            SELECT
+              id,
+              fecha,
+              tipo,
+              nombre,
+              marca_nacional
+            FROM core.registro_marca
+            ORDER BY fecha DESC NULLS LAST, nombre ASC
+            """
+        )
+    )
     return {
         "metrics": metrics,
         "type_stats": type_stats,
         "year_stats": year_stats,
         "country_stats": country_stats,
-        "rows": rows,
+        "patent_rows": patent_rows,
+        "trademark_rows": trademark_rows,
     }
 
 

@@ -31,6 +31,7 @@ export type PublicationsSummary = {
   type_stats: Array<{ tipo_publicacion: string; total: number }>;
   year_stats: YearCount[];
   author_stats: Array<{ nombre: string; total: number }>;
+  editorial_stats: Array<{ editorial: string; total: number }>;
   rows: Publication[];
 };
 
@@ -99,6 +100,14 @@ export type PropertyRow = {
   researchers: number;
 };
 
+export type TrademarkRow = {
+  id: number;
+  fecha: string | null;
+  tipo: string | null;
+  nombre: string;
+  marca_nacional: string | null;
+};
+
 export type PropertySummary = {
   metrics: {
     total_records: number;
@@ -111,7 +120,8 @@ export type PropertySummary = {
   type_stats: Array<{ tipo: string; total: number }>;
   year_stats: YearCount[];
   country_stats: Array<{ pais: string; total: number }>;
-  rows: PropertyRow[];
+  patent_rows: PropertyRow[];
+  trademark_rows: TrademarkRow[];
 };
 
 export type ReportRow = {

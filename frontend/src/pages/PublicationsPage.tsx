@@ -13,6 +13,7 @@ import {
 } from "recharts";
 
 import { DataTable } from "../components/DataTable";
+import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import {
   type Publication,
@@ -84,6 +85,10 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
   const rows = data?.rows ?? [];
   const metrics = data?.metrics;
   const selectedRow = rows.find((row) => row.id === selectedPublicationId) ?? null;
+  const publicationYearSeries = (data?.year_stats ?? []).map((entry) => ({
+    ...entry,
+    yearLabel: String(entry.year),
+  }));
 
   return (
     <section className="dashboard-page">
@@ -136,13 +141,13 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Evolución anual</h2>
+            <h2>Evolución anual del número de publicaciones</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.year_stats ?? []}>
+              <BarChart data={publicationYearSeries} margin={{ top: 8, right: 12, left: 0, bottom: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="year" />
+                <XAxis dataKey="yearLabel" interval="preserveStartEnd" tickMargin={8} minTickGap={12} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
                 <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
@@ -155,44 +160,41 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
           <div className="card-heading">
             <h2>Autores más frecuentes</h2>
           </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.author_stats ?? []} layout="vertical" margin={{ left: 12, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} />
-                <YAxis type="category" dataKey="nombre" width={140} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#b13c2e" radius={[0, 8, 8, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <HorizontalBarChart
+            data={data?.author_stats ?? []}
+            labelKey="nombre"
+            valueKey="total"
+            color="#b13c2e"
+            labelWidth={220}
+            rowHeight={38}
+          />
         </article>
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Operaciones sobre la tabla</h2>
+            <h2>Publicaciones por editorial</h2>
           </div>
-          <div className="actions-card">
-            <p>La tabla permite revisar detalle editorial, identificar autoría agregada y eliminar registros de forma controlada.</p>
-            <button
-              className="danger-button"
-              type="button"
-              disabled={!selectedRow || deletingId !== null}
-              onClick={() => {
-                if (selectedRow) {
-                  void handleDelete(selectedRow);
-                }
-              }}
-            >
-              {deletingId !== null ? "Eliminando..." : "Eliminar registro seleccionado"}
-            </button>
-          </div>
+          <HorizontalBarChart data={data?.editorial_stats ?? []} labelKey="editorial" valueKey="total" color="#3a7d6f" />
         </article>
       </div>
 
       <DataTable
         title="Detalle de publicaciones"
         rows={rows}
+        actions={
+          <button
+            className="danger-button"
+            type="button"
+            disabled={!selectedRow || deletingId !== null}
+            onClick={() => {
+              if (selectedRow) {
+                void handleDelete(selectedRow);
+              }
+            }}
+          >
+            {deletingId !== null ? "Eliminando..." : "Eliminar registro seleccionado"}
+          </button>
+        }
         columns={[
           {
             key: "title",
