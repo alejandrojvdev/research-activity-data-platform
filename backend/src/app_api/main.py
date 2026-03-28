@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app_api.db import ensure_dashboard_indexes
 from app_api.routers import health, insights, publications, uploads
 
 
@@ -25,3 +26,8 @@ app.include_router(health.router)
 app.include_router(publications.router, prefix="/api")
 app.include_router(insights.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
+
+
+@app.on_event("startup")
+def startup() -> None:
+    ensure_dashboard_indexes()

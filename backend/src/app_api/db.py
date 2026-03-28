@@ -15,3 +15,37 @@ def get_connection() -> Iterator[psycopg.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+def ensure_dashboard_indexes() -> None:
+    with psycopg.connect(settings.db_dsn, autocommit=True) as conn:
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_personal_publicacion_id_personal
+            ON core.personal_publicacion (id_personal)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_personal_informe_id_personal
+            ON core.personal_informe (id_personal)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_personal_proyecto_id_personal
+            ON core.personal_proyecto (id_personal)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_personal_propiedad_id_personal
+            ON core.personal_propiedad (id_personal)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_personal_premio_id_personal
+            ON core.personal_premio (id_personal)
+            """
+        )

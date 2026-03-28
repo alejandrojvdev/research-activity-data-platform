@@ -16,11 +16,13 @@ import { MetricCards } from "../components/MetricCards";
 export function AuthorsPage() {
   const [data, setData] = useState<PeopleSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
+      setLoading(true);
       try {
         const summary = await fetchPeopleSummary();
         if (!cancelled) {
@@ -30,6 +32,10 @@ export function AuthorsPage() {
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de autores");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
         }
       }
     }
@@ -47,6 +53,7 @@ export function AuthorsPage() {
           <p className="eyebrow">Autores</p>
           <h2>Personal investigador y presencia por dominio</h2>
         </div>
+        {loading ? <p className="inline-loading">Cargando autores...</p> : null}
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
 

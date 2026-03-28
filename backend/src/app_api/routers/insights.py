@@ -1,7 +1,7 @@
 """Endpoints agregados para dashboards por pestaña."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections import Counter
 
 from fastapi import APIRouter, Depends
 import psycopg
@@ -14,6 +14,59 @@ router = APIRouter(prefix="/insights", tags=["insights"])
 
 def _rows(cur: psycopg.Cursor) -> list[dict]:
     return [dict(row) for row in cur.fetchall()]
+
+
+def _build_people_activity(
+    conn: psycopg.Connection,
+) -> list[dict[str, int | str]]:
+    return _rows(
+        conn.execute(
+            """
+            SELECT
+              pi.id,
+              pi.nombre,
+              COALESCE(pub.publications, 0)::INTEGER AS publications,
+              COALESCE(proj.projects, 0)::INTEGER AS projects,
+              COALESCE(rep.reports, 0)::INTEGER AS reports,
+              COALESCE(prop.properties, 0)::INTEGER AS properties,
+              COALESCE(aw.awards, 0)::INTEGER AS awards,
+              (
+                COALESCE(pub.publications, 0) +
+                COALESCE(proj.projects, 0) +
+                COALESCE(rep.reports, 0) +
+                COALESCE(prop.properties, 0) +
+                COALESCE(aw.awards, 0)
+              )::INTEGER AS total_contributions
+            FROM core.personal_investigacion pi
+            LEFT JOIN (
+              SELECT id_personal, COUNT(*)::INTEGER AS publications
+              FROM core.personal_publicacion
+              GROUP BY id_personal
+            ) pub ON pub.id_personal = pi.id
+            LEFT JOIN (
+              SELECT id_personal, COUNT(*)::INTEGER AS projects
+              FROM core.personal_proyecto
+              GROUP BY id_personal
+            ) proj ON proj.id_personal = pi.id
+            LEFT JOIN (
+              SELECT id_personal, COUNT(*)::INTEGER AS reports
+              FROM core.personal_informe
+              GROUP BY id_personal
+            ) rep ON rep.id_personal = pi.id
+            LEFT JOIN (
+              SELECT id_personal, COUNT(*)::INTEGER AS properties
+              FROM core.personal_propiedad
+              GROUP BY id_personal
+            ) prop ON prop.id_personal = pi.id
+            LEFT JOIN (
+              SELECT id_personal, COUNT(*)::INTEGER AS awards
+              FROM core.personal_premio
+              GROUP BY id_personal
+            ) aw ON aw.id_personal = pi.id
+            ORDER BY total_contributions DESC, pi.nombre ASC
+            """
+        )
+    )
 
 
 @router.get("/publications")
@@ -113,135 +166,49 @@ def publications_summary(
 def people_summary(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, object]:
-    metrics = dict(
-        conn.execute(
-            """
-            WITH person_activity AS (
-              SELECT
-                pi.id,
-                pi.nombre,
-                COUNT(DISTINCT pp.id_publicacion)::INTEGER AS publications,
-                COUNT(DISTINCT ppr.codigo_proyecto)::INTEGER AS projects,
-                COUNT(DISTINCT pin.id_informe)::INTEGER AS reports,
-                COUNT(DISTINCT pprop.id_propiedad)::INTEGER AS properties,
-                COUNT(DISTINCT pprem.id_premio)::INTEGER AS awards
-              FROM core.personal_investigacion pi
-              LEFT JOIN core.personal_publicacion pp ON pp.id_personal = pi.id
-              LEFT JOIN core.personal_proyecto ppr ON ppr.id_personal = pi.id
-              LEFT JOIN core.personal_informe pin ON pin.id_personal = pi.id
-              LEFT JOIN core.personal_propiedad pprop ON pprop.id_personal = pi.id
-              LEFT JOIN core.personal_premio pprem ON pprem.id_personal = pi.id
-              GROUP BY pi.id, pi.nombre
+    rows = _build_people_activity(conn)
+    total_people = len(rows)
+    with_publications = sum(1 for row in rows if int(row["publications"]) > 0)
+    with_projects = sum(1 for row in rows if int(row["projects"]) > 0)
+    with_reports = sum(1 for row in rows if int(row["reports"]) > 0)
+    with_properties = sum(1 for row in rows if int(row["properties"]) > 0)
+    with_awards = sum(1 for row in rows if int(row["awards"]) > 0)
+
+    active_domains_counter = Counter(
+        sum(
+            1
+            for value in (
+                int(row["publications"]),
+                int(row["projects"]),
+                int(row["reports"]),
+                int(row["properties"]),
+                int(row["awards"]),
             )
-            SELECT
-              COUNT(*)::INTEGER AS total_people,
-              COUNT(*) FILTER (WHERE publications > 0)::INTEGER AS with_publications,
-              COUNT(*) FILTER (WHERE projects > 0)::INTEGER AS with_projects,
-              COUNT(*) FILTER (WHERE reports > 0)::INTEGER AS with_reports,
-              COUNT(*) FILTER (WHERE properties > 0)::INTEGER AS with_properties,
-              COUNT(*) FILTER (WHERE awards > 0)::INTEGER AS with_awards,
-              COUNT(*) FILTER (
-                WHERE (
-                  CASE WHEN publications > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN projects > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN reports > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN properties > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN awards > 0 THEN 1 ELSE 0 END
-                ) >= 2
-              )::INTEGER AS multi_domain_people
-            FROM person_activity
-            """
-        ).fetchone()
-    )
-    domain_presence = _rows(
-        conn.execute(
-            """
-            WITH person_activity AS (
-              SELECT
-                pi.id,
-                COUNT(DISTINCT pp.id_publicacion)::INTEGER AS publications,
-                COUNT(DISTINCT ppr.codigo_proyecto)::INTEGER AS projects,
-                COUNT(DISTINCT pin.id_informe)::INTEGER AS reports,
-                COUNT(DISTINCT pprop.id_propiedad)::INTEGER AS properties,
-                COUNT(DISTINCT pprem.id_premio)::INTEGER AS awards
-              FROM core.personal_investigacion pi
-              LEFT JOIN core.personal_publicacion pp ON pp.id_personal = pi.id
-              LEFT JOIN core.personal_proyecto ppr ON ppr.id_personal = pi.id
-              LEFT JOIN core.personal_informe pin ON pin.id_personal = pi.id
-              LEFT JOIN core.personal_propiedad pprop ON pprop.id_personal = pi.id
-              LEFT JOIN core.personal_premio pprem ON pprem.id_personal = pi.id
-              GROUP BY pi.id
-            )
-            SELECT 'Publicaciones' AS domain, COUNT(*) FILTER (WHERE publications > 0)::INTEGER AS people
-            FROM person_activity
-            UNION ALL
-            SELECT 'Proyectos', COUNT(*) FILTER (WHERE projects > 0)::INTEGER FROM person_activity
-            UNION ALL
-            SELECT 'Informes', COUNT(*) FILTER (WHERE reports > 0)::INTEGER FROM person_activity
-            UNION ALL
-            SELECT 'Patentes y marcas', COUNT(*) FILTER (WHERE properties > 0)::INTEGER FROM person_activity
-            UNION ALL
-            SELECT 'Premios', COUNT(*) FILTER (WHERE awards > 0)::INTEGER FROM person_activity
-            """
+            if value > 0
         )
+        for row in rows
     )
-    domain_mix = _rows(
-        conn.execute(
-            """
-            WITH person_activity AS (
-              SELECT
-                pi.id,
-                (
-                  CASE WHEN COUNT(DISTINCT pp.id_publicacion) > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN COUNT(DISTINCT ppr.codigo_proyecto) > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN COUNT(DISTINCT pin.id_informe) > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN COUNT(DISTINCT pprop.id_propiedad) > 0 THEN 1 ELSE 0 END +
-                  CASE WHEN COUNT(DISTINCT pprem.id_premio) > 0 THEN 1 ELSE 0 END
-                )::INTEGER AS active_domains
-              FROM core.personal_investigacion pi
-              LEFT JOIN core.personal_publicacion pp ON pp.id_personal = pi.id
-              LEFT JOIN core.personal_proyecto ppr ON ppr.id_personal = pi.id
-              LEFT JOIN core.personal_informe pin ON pin.id_personal = pi.id
-              LEFT JOIN core.personal_propiedad pprop ON pprop.id_personal = pi.id
-              LEFT JOIN core.personal_premio pprem ON pprem.id_personal = pi.id
-              GROUP BY pi.id
-            )
-            SELECT active_domains, COUNT(*)::INTEGER AS total_people
-            FROM person_activity
-            GROUP BY active_domains
-            ORDER BY active_domains ASC
-            """
-        )
-    )
-    rows = _rows(
-        conn.execute(
-            """
-            SELECT
-              pi.id,
-              pi.nombre,
-              COUNT(DISTINCT pp.id_publicacion)::INTEGER AS publications,
-              COUNT(DISTINCT ppr.codigo_proyecto)::INTEGER AS projects,
-              COUNT(DISTINCT pin.id_informe)::INTEGER AS reports,
-              COUNT(DISTINCT pprop.id_propiedad)::INTEGER AS properties,
-              COUNT(DISTINCT pprem.id_premio)::INTEGER AS awards,
-              (
-                COUNT(DISTINCT pp.id_publicacion) +
-                COUNT(DISTINCT ppr.codigo_proyecto) +
-                COUNT(DISTINCT pin.id_informe) +
-                COUNT(DISTINCT pprop.id_propiedad) +
-                COUNT(DISTINCT pprem.id_premio)
-              )::INTEGER AS total_contributions
-            FROM core.personal_investigacion pi
-            LEFT JOIN core.personal_publicacion pp ON pp.id_personal = pi.id
-            LEFT JOIN core.personal_proyecto ppr ON ppr.id_personal = pi.id
-            LEFT JOIN core.personal_informe pin ON pin.id_personal = pi.id
-            LEFT JOIN core.personal_propiedad pprop ON pprop.id_personal = pi.id
-            LEFT JOIN core.personal_premio pprem ON pprem.id_personal = pi.id
-            GROUP BY pi.id, pi.nombre
-            ORDER BY total_contributions DESC, pi.nombre ASC
-            """
-        )
-    )
+
+    metrics = {
+        "total_people": total_people,
+        "with_publications": with_publications,
+        "with_projects": with_projects,
+        "with_reports": with_reports,
+        "with_properties": with_properties,
+        "with_awards": with_awards,
+        "multi_domain_people": sum(total for domains, total in active_domains_counter.items() if domains >= 2),
+    }
+    domain_presence = [
+        {"domain": "Publicaciones", "people": with_publications},
+        {"domain": "Proyectos", "people": with_projects},
+        {"domain": "Informes", "people": with_reports},
+        {"domain": "Patentes y marcas", "people": with_properties},
+        {"domain": "Premios", "people": with_awards},
+    ]
+    domain_mix = [
+        {"active_domains": active_domains, "total_people": people_count}
+        for active_domains, people_count in sorted(active_domains_counter.items())
+    ]
     return {
         "metrics": metrics,
         "domain_presence": domain_presence,

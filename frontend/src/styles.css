@@ -302,6 +302,11 @@ tbody tr:hover {
   color: #b02d23;
 }
 
+.inline-loading {
+  margin: 0;
+  color: #335372;
+}
+
 .danger-button {
   border: 0;
   padding: 10px 14px;
