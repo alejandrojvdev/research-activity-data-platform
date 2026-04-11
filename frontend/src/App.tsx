@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import uc3mLogo from "./assets/logo-uc3m.png";
-import { UploadDropzone } from "./components/UploadDropzone";
+import hulatLogo from "./assets/logo-hulat.png";
+import { ImportPanel } from "./components/ImportPanel";
 import { AwardsPage } from "./pages/AwardsPage";
 import { AuthorsPage } from "./pages/AuthorsPage";
 import { EngagementPage } from "./pages/EngagementPage";
@@ -31,12 +31,12 @@ export function App() {
     <div className="app-shell">
       <header className="hero">
         <div className="hero-logo-panel">
-          <img src={uc3mLogo} alt="Logo de la Universidad Carlos III de Madrid" className="hero-logo-image" />
+          <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" className="hero-logo-image" />
         </div>
 
         <div className="hero-copy">
-          <p className="eyebrow">Universidad Carlos III de Madrid</p>
-          <h1>Plataforma de Visualización de Datos CESyA</h1>
+          <p className="eyebrow">Human Language and Accessibility Technologies Group</p>
+          <h1>Plataforma de Visualización de Datos HULAT</h1>
         </div>
 
         <div className="hero-actions">
@@ -48,7 +48,7 @@ export function App() {
             Importar datos
           </button>
           {showImportPanel ? (
-            <UploadDropzone onUploadComplete={() => setDashboardRefreshToken((current) => current + 1)} />
+            <ImportPanel onUploadComplete={() => setDashboardRefreshToken((current) => current + 1)} />
           ) : null}
         </div>
       </header>
@@ -68,7 +68,7 @@ export function App() {
 
       <main className="content-panel">
         {activeTab === "Publicaciones" ? <PublicationsPage key={`publications-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} /> : null}
-        {activeTab === "Autores" ? <AuthorsPage key={`authors-${dashboardRefreshToken}`} /> : null}
+        {activeTab === "Autores" ? <AuthorsPage key={`authors-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} /> : null}
         {activeTab === "Proyectos" ? <ProjectsPage key={`projects-${dashboardRefreshToken}`} /> : null}
         {activeTab === "Patentes y marcas" ? <PropertyPage key={`property-${dashboardRefreshToken}`} /> : null}
         {activeTab === "Informes" ? <ReportsPage key={`reports-${dashboardRefreshToken}`} /> : null}

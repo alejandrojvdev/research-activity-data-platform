@@ -1,3 +1,5 @@
+import type { ManualImportSheet, UploadResult } from "../components/importTypes";
+
 export type NamedCount = {
   total: number;
 };
@@ -59,6 +61,19 @@ export type PeopleSummary = {
   domain_presence: Array<{ domain: string; people: number }>;
   domain_mix: Array<{ active_domains: number; total_people: number }>;
   rows: PersonRow[];
+};
+
+export type DuplicateAuthorCandidate = {
+  id: number;
+  id_personal_a: number | null;
+  id_personal_b: number | null;
+  nombre_a: string;
+  nombre_b: string;
+  score: number;
+  reason: string;
+  status: string;
+  total_contributions_a: number;
+  total_contributions_b: number;
 };
 
 export type ProjectRow = {
@@ -235,6 +250,10 @@ export type ThesesSummary = {
   rows: ThesisRow[];
 };
 
+export type ManualImportSchemaResponse = {
+  sheets: ManualImportSheet[];
+};
+
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
   if (!response.ok) {
@@ -249,6 +268,20 @@ export function fetchPublicationsSummary() {
 
 export function fetchPeopleSummary() {
   return getJson<PeopleSummary>("/api/insights/people");
+}
+
+export function fetchDuplicateAuthorCandidates() {
+  return getJson<DuplicateAuthorCandidate[]>("/api/authors/duplicates");
+}
+
+export async function recomputeDuplicateAuthorCandidates() {
+  const response = await fetch("/api/authors/duplicates/recompute", {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new Error("No se pudieron recalcular los duplicados");
+  }
+  return response.json() as Promise<DuplicateAuthorCandidate[]>;
 }
 
 export function fetchProjectsSummary() {
@@ -275,11 +308,87 @@ export function fetchThesesSummary() {
   return getJson<ThesesSummary>("/api/insights/theses");
 }
 
+export function fetchManualImportSchema() {
+  return getJson<ManualImportSchemaResponse>("/api/uploads/manual/schema");
+}
+
+export async function submitExcelUpload(body: FormData): Promise<UploadResult> {
+  const response = await fetch("/api/uploads/excel", {
+    method: "POST",
+    body,
+  });
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+  return response.json() as Promise<UploadResult>;
+}
+
+export async function submitManualImport(payload: {
+  sheet: string;
+  values: Record<string, string>;
+}): Promise<UploadResult> {
+  const response = await fetch("/api/uploads/manual", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+  return response.json() as Promise<UploadResult>;
+}
+
 export async function deletePublication(publicationId: number): Promise<void> {
   const response = await fetch(`/api/publications/${publicationId}`, {
     method: "DELETE",
   });
   if (!response.ok) {
     throw new Error("No se pudo eliminar la publicacion");
+  }
+}
+
+export async function mergeDuplicateAuthorCandidate(candidateId: number, keepPersonId: number): Promise<void> {
+  const response = await fetch(`/api/authors/duplicates/${candidateId}/merge`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ keep_person_id: keepPersonId }),
+  });
+  if (!response.ok) {
+    throw new Error("No se pudo fusionar el duplicado");
+  }
+}
+
+export async function rejectDuplicateAuthorCandidate(candidateId: number, note?: string): Promise<void> {
+  const response = await fetch(`/api/authors/duplicates/${candidateId}/reject`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ note }),
+  });
+  if (!response.ok) {
+    throw new Error("No se pudo descartar el duplicado");
+  }
+}
+
+export async function keepIncompleteAuthorCandidate(candidateId: number): Promise<void> {
+  const response = await fetch(`/api/authors/duplicates/${candidateId}/keep`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new Error("No se pudo conservar el autor");
+  }
+}
+
+export async function discardIncompleteAuthorCandidate(candidateId: number): Promise<void> {
+  const response = await fetch(`/api/authors/duplicates/${candidateId}/discard`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new Error("No se pudo descartar el autor");
   }
 }

@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from itertools import combinations
 from pathlib import Path
 import re
 import unicodedata
@@ -113,6 +114,7 @@ def _parse_positive_int(raw: str) -> int | None:
 
 def _clean_person_fragment(value: str) -> str:
     text = unicodedata.normalize("NFKC", str(value))
+    text = re.sub(r"\bM\s*\.?\s*[ªA]\b", " MARIA ", text, flags=re.IGNORECASE)
     text = re.sub(r"[\u2018\u2019'`]+", "", text)
     text = re.sub(r"[-/]+", " ", text)
     text = re.sub(r"[.]+", " ", text)
@@ -120,8 +122,18 @@ def _clean_person_fragment(value: str) -> str:
     return text.strip(" ,;")
 
 
+def _person_tokens(nombre: str) -> list[str]:
+    tokens = [token for token in _clean_person_fragment(nombre).split(" ") if token]
+    # Elimina iniciales o letras sueltas que suelen introducir ruido y duplicados.
+    return [token for token in tokens if not (len(token) == 1 and token.isalpha())]
+
+
+def _requires_manual_identity_review(nombre: str) -> bool:
+    return len(_person_tokens(nombre)) <= 1
+
+
 def _canonical_person_name(nombre: str) -> str:
-    return _clean_person_fragment(nombre).upper()
+    return " ".join(_person_tokens(nombre)).upper()
 
 
 def _person_key(nombre: str) -> str:
@@ -129,6 +141,97 @@ def _person_key(nombre: str) -> str:
     without_accents = "".join(ch for ch in normalized if not unicodedata.combining(ch))
     cleaned = re.sub(r"[^A-Z0-9]+", " ", without_accents)
     return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _levenshtein_distance(left: str, right: str) -> int:
+    if left == right:
+        return 0
+    if not left:
+        return len(right)
+    if not right:
+        return len(left)
+
+    previous = list(range(len(right) + 1))
+    for i, left_char in enumerate(left, start=1):
+        current = [i]
+        for j, right_char in enumerate(right, start=1):
+            insert_cost = current[j - 1] + 1
+            delete_cost = previous[j] + 1
+            replace_cost = previous[j - 1] + (0 if left_char == right_char else 1)
+            current.append(min(insert_cost, delete_cost, replace_cost))
+        previous = current
+    return previous[-1]
+
+
+def _similarity_ratio(left: str, right: str) -> float:
+    longest = max(len(left), len(right))
+    if longest == 0:
+        return 1.0
+    return 1 - (_levenshtein_distance(left, right) / longest)
+
+
+def _surname_key(nombre: str) -> str:
+    return " ".join(_surname_parts(nombre))
+
+
+def _surname_parts(nombre: str) -> list[str]:
+    tokens = _person_key(nombre).split()
+    if len(tokens) >= 3:
+        return tokens[-2:]
+    if len(tokens) >= 2:
+        return [tokens[-1]]
+    return tokens
+
+
+def _given_name_key(nombre: str) -> str:
+    tokens = _person_key(nombre).split()
+    if len(tokens) >= 3:
+        return " ".join(tokens[:-2])
+    if len(tokens) >= 2:
+        return tokens[0]
+    return " ".join(tokens)
+
+
+def _duplicate_candidate_reason(nombre_a: str, nombre_b: str) -> tuple[float, str] | None:
+    key_a = _person_key(nombre_a)
+    key_b = _person_key(nombre_b)
+    if not key_a or not key_b or key_a == key_b:
+        return None
+
+    surname_parts_a = _surname_parts(nombre_a)
+    surname_parts_b = _surname_parts(nombre_b)
+    given_a = _given_name_key(nombre_a)
+    given_b = _given_name_key(nombre_b)
+    if not given_a or not given_b:
+        return None
+
+    if (
+        given_a == given_b
+        and surname_parts_a
+        and surname_parts_b
+        and surname_parts_a[0] == surname_parts_b[0]
+        and (len(surname_parts_a) == 1 or len(surname_parts_b) == 1)
+        and surname_parts_a != surname_parts_b
+    ):
+        return 0.96, "Mismo nombre y primer apellido; uno de los registros no incluye segundo apellido"
+
+    surname_a = " ".join(surname_parts_a)
+    surname_b = " ".join(surname_parts_b)
+    if not surname_a or surname_a != surname_b:
+        return None
+
+    if given_a in given_b or given_b in given_a:
+        return 0.94, "Coincidencia exacta de apellidos y nombre contenido en una variante ampliada"
+
+    similarity = _similarity_ratio(given_a, given_b)
+    if similarity >= 0.84:
+        return similarity, "Coincidencia exacta de apellidos y alta similitud en el nombre"
+
+    full_similarity = _similarity_ratio(key_a, key_b)
+    if full_similarity >= 0.9:
+        return full_similarity, "Alta similitud global entre nombres normalizados"
+
+    return None
 
 
 def _looks_like_inverted_name(left: str, right: str) -> bool:
@@ -170,6 +273,8 @@ def _split_people(raw: str) -> list[str]:
     text = str(raw).replace("\r", "\n").strip()
     if not text:
         return []
+    # Usuarios suelen separar autores con "&", "y" o "and" en lugar de comas.
+    text = re.sub(r"\s*(?:&|\band\b|\by\b)\s*", ";", text, flags=re.IGNORECASE)
     top_level = [chunk.strip() for chunk in re.split(r"[;\n]+", text) if chunk.strip()]
     if not top_level:
         top_level = [text]
@@ -234,50 +339,12 @@ def _merge_existing_personal_duplicates(conn) -> None:
     if not duplicate_groups:
         return
 
-    bridges = [
-        ("core.personal_publicacion", "id_publicacion"),
-        ("core.personal_informe", "id_informe"),
-        ("core.personal_proyecto", "codigo_proyecto"),
-        ("core.personal_propiedad", "id_propiedad"),
-        ("core.personal_premio", "id_premio"),
-    ]
-
     for ids in duplicate_groups:
         canonical_id = min(ids)
         for dup_id in ids:
             if dup_id == canonical_id:
                 continue
-
-            for table_name, owner_col in bridges:
-                conn.execute(
-                    f"""
-                    INSERT INTO {table_name} ({owner_col}, id_personal)
-                    SELECT {owner_col}, %s
-                    FROM {table_name}
-                    WHERE id_personal = %s
-                    ON CONFLICT DO NOTHING
-                    """,
-                    (canonical_id, dup_id),
-                )
-                conn.execute(
-                    f"DELETE FROM {table_name} WHERE id_personal = %s",
-                    (dup_id,),
-                )
-            conn.execute(
-                """
-                UPDATE core.personal_alias
-                SET id_personal = %s
-                WHERE id_personal = %s
-                  AND alias_normalizado NOT IN (
-                    SELECT alias_normalizado
-                    FROM core.personal_alias
-                    WHERE id_personal = %s
-                  )
-                """,
-                (canonical_id, dup_id, canonical_id),
-            )
-            conn.execute("DELETE FROM core.personal_alias WHERE id_personal = %s", (dup_id,))
-            conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (dup_id,))
+            _merge_person_records(conn, canonical_id, dup_id)
 
 
 def _ensure_personal_unique_constraint(conn) -> None:
@@ -336,6 +403,35 @@ def _ensure_personal_unique_constraint(conn) -> None:
         ON core.personal_alias (id_personal)
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS core.personal_duplicate_candidate (
+          id BIGSERIAL PRIMARY KEY,
+          id_personal_a BIGINT REFERENCES core.personal_investigacion(id) ON DELETE SET NULL,
+          id_personal_b BIGINT REFERENCES core.personal_investigacion(id) ON DELETE SET NULL,
+          nombre_a TEXT NOT NULL,
+          nombre_b TEXT NOT NULL,
+          key_a TEXT NOT NULL,
+          key_b TEXT NOT NULL,
+          score NUMERIC(6,4) NOT NULL,
+          reason TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          resolution_note TEXT,
+          merged_into BIGINT REFERENCES core.personal_investigacion(id) ON DELETE SET NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+          reviewed_at TIMESTAMP,
+          CONSTRAINT ck_personal_duplicate_status
+            CHECK (status IN ('pending', 'confirmed_merge', 'rejected')),
+          CONSTRAINT uq_personal_duplicate_pair UNIQUE (id_personal_a, id_personal_b)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_personal_duplicate_status
+        ON core.personal_duplicate_candidate (status)
+        """
+    )
 
 
 def _get_or_create_personal(conn, cache: dict[str, int], nombre: str) -> int:
@@ -372,6 +468,239 @@ def _get_or_create_personal(conn, cache: dict[str, int], nombre: str) -> int:
     _register_person_alias(conn, person_id, nombre)
     _register_person_alias(conn, person_id, canonical_name)
     return person_id
+
+
+def _merge_person_records(conn, canonical_id: int, duplicate_id: int) -> None:
+    if canonical_id == duplicate_id:
+        return
+
+    bridges = [
+        ("core.personal_publicacion", "id_publicacion"),
+        ("core.personal_informe", "id_informe"),
+        ("core.personal_proyecto", "codigo_proyecto"),
+        ("core.personal_propiedad", "id_propiedad"),
+        ("core.personal_premio", "id_premio"),
+    ]
+
+    for table_name, owner_col in bridges:
+        conn.execute(
+            f"""
+            INSERT INTO {table_name} ({owner_col}, id_personal)
+            SELECT {owner_col}, %s
+            FROM {table_name}
+            WHERE id_personal = %s
+            ON CONFLICT DO NOTHING
+            """,
+            (canonical_id, duplicate_id),
+        )
+        conn.execute(f"DELETE FROM {table_name} WHERE id_personal = %s", (duplicate_id,))
+
+    conn.execute(
+        """
+        UPDATE core.personal_alias
+        SET id_personal = %s
+        WHERE id_personal = %s
+          AND alias_normalizado NOT IN (
+            SELECT alias_normalizado
+            FROM core.personal_alias
+            WHERE id_personal = %s
+          )
+        """,
+        (canonical_id, duplicate_id, canonical_id),
+    )
+    conn.execute("DELETE FROM core.personal_alias WHERE id_personal = %s", (duplicate_id,))
+    conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (duplicate_id,))
+
+
+def refresh_person_duplicate_candidates(conn) -> int:
+    _ensure_personal_unique_constraint(conn)
+    conn.execute("DELETE FROM core.personal_duplicate_candidate WHERE status = 'pending'")
+
+    cur = conn.execute(
+        """
+        SELECT id, nombre
+        FROM core.personal_investigacion
+        ORDER BY id ASC
+        """
+    )
+    people = [dict(row) for row in cur.fetchall()]
+
+    inserted = 0
+    for person in people:
+        person_id = int(person["id"])
+        nombre = str(person["nombre"])
+        if not _requires_manual_identity_review(nombre):
+            continue
+        cur = conn.execute(
+            """
+            INSERT INTO core.personal_duplicate_candidate (
+              id_personal_a,
+              id_personal_b,
+              nombre_a,
+              nombre_b,
+              key_a,
+              key_b,
+              score,
+              reason
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                person_id,
+                None,
+                nombre,
+                "Identidad incompleta",
+                _person_key(nombre),
+                "",
+                0.7,
+                "Autor con un unico nombre y sin apellidos suficientes; requiere revision manual",
+            ),
+        )
+        if cur.fetchone():
+            inserted += 1
+
+    for left, right in combinations(people, 2):
+        left_id = int(left["id"])
+        right_id = int(right["id"])
+        if left_id > right_id:
+            left, right = right, left
+            left_id, right_id = right_id, left_id
+
+        reason = _duplicate_candidate_reason(str(left["nombre"]), str(right["nombre"]))
+        if reason is None:
+            continue
+
+        score, message = reason
+        cur = conn.execute(
+            """
+            INSERT INTO core.personal_duplicate_candidate (
+              id_personal_a,
+              id_personal_b,
+              nombre_a,
+              nombre_b,
+              key_a,
+              key_b,
+              score,
+              reason
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id_personal_a, id_personal_b) DO NOTHING
+            RETURNING id
+            """,
+            (
+                left_id,
+                right_id,
+                str(left["nombre"]),
+                str(right["nombre"]),
+                _person_key(str(left["nombre"])),
+                _person_key(str(right["nombre"])),
+                round(score, 4),
+                message,
+            ),
+        )
+        if cur.fetchone():
+            inserted += 1
+    return inserted
+
+
+def merge_person_duplicate_candidate(conn, candidate_id: int, keep_person_id: int) -> None:
+    cur = conn.execute(
+        """
+        SELECT id, id_personal_a, id_personal_b
+        FROM core.personal_duplicate_candidate
+        WHERE id = %s
+        """,
+        (candidate_id,),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("El candidato de duplicado no existe.")
+
+    person_a = row["id_personal_a"]
+    person_b = row["id_personal_b"]
+    if person_a is None or person_b is None:
+        raise ValueError("El candidato ya no apunta a dos personas activas.")
+    if keep_person_id not in {int(person_a), int(person_b)}:
+        raise ValueError("La persona seleccionada para conservar no coincide con el candidato.")
+
+    duplicate_id = int(person_b) if keep_person_id == int(person_a) else int(person_a)
+    _merge_person_records(conn, keep_person_id, duplicate_id)
+    conn.execute(
+        """
+        UPDATE core.personal_duplicate_candidate
+        SET status = 'confirmed_merge',
+            reviewed_at = NOW(),
+            merged_into = %s,
+            resolution_note = %s
+        WHERE id = %s
+        """,
+        (keep_person_id, f"Fusion manual confirmada. Eliminado id_personal={duplicate_id}", candidate_id),
+    )
+    refresh_person_duplicate_candidates(conn)
+
+
+def reject_person_duplicate_candidate(conn, candidate_id: int) -> None:
+    cur = conn.execute(
+        """
+        UPDATE core.personal_duplicate_candidate
+        SET status = 'rejected',
+            reviewed_at = NOW(),
+            resolution_note = 'Revisión manual: no corresponde fusionar'
+        WHERE id = %s
+        RETURNING id
+        """,
+        (candidate_id,),
+    )
+    if cur.fetchone() is None:
+        raise ValueError("El candidato de duplicado no existe.")
+
+
+def keep_manual_identity_candidate(conn, candidate_id: int) -> None:
+    cur = conn.execute(
+        """
+        UPDATE core.personal_duplicate_candidate
+        SET status = 'rejected',
+            reviewed_at = NOW(),
+            resolution_note = 'Revision manual: se conserva el autor con identidad insuficiente'
+        WHERE id = %s
+          AND id_personal_b IS NULL
+        RETURNING id
+        """,
+        (candidate_id,),
+    )
+    if cur.fetchone() is None:
+        raise ValueError("El candidato no corresponde a un caso de identidad insuficiente.")
+
+
+def discard_manual_identity_candidate(conn, candidate_id: int) -> None:
+    cur = conn.execute(
+        """
+        SELECT id_personal_a
+        FROM core.personal_duplicate_candidate
+        WHERE id = %s
+          AND id_personal_b IS NULL
+        """,
+        (candidate_id,),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("El candidato no corresponde a un caso de identidad insuficiente.")
+
+    person_id = row["id_personal_a"]
+    conn.execute(
+        """
+        UPDATE core.personal_duplicate_candidate
+        SET status = 'rejected',
+            reviewed_at = NOW(),
+            resolution_note = 'Revision manual: se descarta el autor con identidad insuficiente'
+        WHERE id = %s
+        """,
+        (candidate_id,),
+    )
+    if person_id is not None:
+        conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (person_id,))
+    refresh_person_duplicate_candidates(conn)
 
 
 def _get_or_create_editorial(conn, cache: dict[str, int], nombre: str) -> int:
@@ -1221,5 +1550,6 @@ def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
             conn,
             _sheet_rows(dataframes.get("ACTIVIDADES_DIVULGACION")),
         )
+        refresh_person_duplicate_candidates(conn)
 
     return LoadSummary(inserted_rows=sum(_pairs(per_sheet)), per_sheet=per_sheet)

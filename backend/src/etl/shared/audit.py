@@ -19,6 +19,10 @@ def compute_hash(path: Path) -> str:
     return h.hexdigest()
 
 
+def compute_hash_bytes(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
 def ensure_audit_table(conn) -> None:
     conn.execute(
         """
@@ -42,6 +46,16 @@ def register_load(path: Path, source_user: Optional[str] = None) -> int:
     path = Path(path)
     size = path.stat().st_size
     filehash = compute_hash(path)
+    return register_virtual_load(path.name, size, filehash, source_user=source_user)
+
+
+def register_virtual_load(
+    filename: str,
+    filesize: int,
+    filehash: str,
+    source_user: Optional[str] = None,
+) -> int:
+    """Inserta una carga logica no asociada a un fichero fisico."""
     with psycopg.connect(settings.db_dsn, row_factory=dict_row, autocommit=True) as conn:
         ensure_audit_table(conn)
         cur = conn.execute(
@@ -50,7 +64,7 @@ def register_load(path: Path, source_user: Optional[str] = None) -> int:
             VALUES (%s, %s, %s, %s)
             RETURNING id
             """,
-            (path.name, size, filehash, source_user),
+            (filename, filesize, filehash, source_user),
         )
         return cur.fetchone()["id"]
 

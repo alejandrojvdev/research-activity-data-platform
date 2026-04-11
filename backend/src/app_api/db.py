@@ -7,6 +7,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from etl.config import settings
+from etl.load_core.loader import refresh_person_duplicate_candidates
 
 
 def get_connection() -> Iterator[psycopg.Connection]:
@@ -18,7 +19,20 @@ def get_connection() -> Iterator[psycopg.Connection]:
 
 
 def ensure_dashboard_indexes() -> None:
-    with psycopg.connect(settings.db_dsn, autocommit=True) as conn:
+    with psycopg.connect(settings.db_dsn, row_factory=dict_row, autocommit=True) as conn:
+        cur = conn.execute(
+            """
+            SELECT EXISTS (
+              SELECT 1
+              FROM information_schema.tables
+              WHERE table_schema = 'core' AND table_name = 'publicacion'
+            ) AS ready
+            """
+        )
+        row = cur.fetchone()
+        if not row or not row["ready"]:
+            return
+
         conn.execute(
             """
             CREATE INDEX IF NOT EXISTS idx_personal_publicacion_id_personal
@@ -49,3 +63,4 @@ def ensure_dashboard_indexes() -> None:
             ON core.personal_premio (id_personal)
             """
         )
+        refresh_person_duplicate_candidates(conn)

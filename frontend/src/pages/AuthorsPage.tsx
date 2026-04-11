@@ -9,49 +9,115 @@ import {
   YAxis,
 } from "recharts";
 
-import { fetchPeopleSummary, type PeopleSummary } from "../api/client";
+import {
+  fetchDuplicateAuthorCandidates,
+  fetchPeopleSummary,
+  mergeDuplicateAuthorCandidate,
+  recomputeDuplicateAuthorCandidates,
+  rejectDuplicateAuthorCandidate,
+  type DuplicateAuthorCandidate,
+  type PeopleSummary,
+} from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { MetricCards } from "../components/MetricCards";
 
-export function AuthorsPage() {
+type AuthorsPageProps = {
+  refreshToken?: number;
+};
+
+export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
   const [data, setData] = useState<PeopleSummary | null>(null);
+  const [duplicates, setDuplicates] = useState<DuplicateAuthorCandidate[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reviewBusyId, setReviewBusyId] = useState<number | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      try {
-        const summary = await fetchPeopleSummary();
-        if (!cancelled) {
-          setData(summary);
-          setError(null);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de autores");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+  async function loadDashboard(cancelledRef?: { cancelled: boolean }) {
+    setLoading(true);
+    try {
+      const [summary, duplicateCandidates] = await Promise.all([
+        fetchPeopleSummary(),
+        fetchDuplicateAuthorCandidates(),
+      ]);
+      if (cancelledRef?.cancelled) {
+        return;
+      }
+      setData(summary);
+      setDuplicates(duplicateCandidates);
+      setError(null);
+    } catch (err) {
+      if (!cancelledRef?.cancelled) {
+        setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de autores");
+      }
+    } finally {
+      if (!cancelledRef?.cancelled) {
+        setLoading(false);
       }
     }
+  }
 
-    void load();
+  useEffect(() => {
+    const cancelledRef = { cancelled: false };
+    void loadDashboard(cancelledRef);
     return () => {
-      cancelled = true;
+      cancelledRef.cancelled = true;
     };
-  }, []);
+  }, [refreshToken]);
+
+  async function handleMerge(candidateId: number, keepPersonId: number | null) {
+    if (keepPersonId === null) {
+      setError("No se puede fusionar este candidato porque una de las personas ya no existe.");
+      return;
+    }
+    setReviewBusyId(candidateId);
+    try {
+      await mergeDuplicateAuthorCandidate(candidateId, keepPersonId);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo fusionar el duplicado");
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
+  async function handleReject(candidateId: number) {
+    setReviewBusyId(candidateId);
+    try {
+      await rejectDuplicateAuthorCandidate(candidateId);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo descartar el duplicado");
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
+  async function handleRecomputeDuplicates() {
+    setLoading(true);
+    try {
+      const duplicateCandidates = await recomputeDuplicateAuthorCandidates();
+      if (duplicateCandidates) {
+        setDuplicates(duplicateCandidates);
+      }
+      const summary = await fetchPeopleSummary();
+      setData(summary);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron recalcular los duplicados");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const highConfidence = duplicates.filter((row) => row.score >= 0.94).length;
+  const incompleteIdentity = duplicates.filter((row) => row.id_personal_b === null).length;
 
   return (
     <section className="dashboard-page">
       <div className="page-heading">
         <div>
           <p className="eyebrow">Autores</p>
-          <h2>Personal investigador y presencia por dominio</h2>
+          <h2>Personal investigador, presencia por dominio y revisión de duplicados</h2>
         </div>
         {loading ? <p className="inline-loading">Cargando autores...</p> : null}
         {error ? <p className="inline-error">{error}</p> : null}
@@ -67,6 +133,95 @@ export function AuthorsPage() {
           { label: "Multidominio", value: data?.metrics.multi_domain_people },
         ]}
       />
+
+      <section className="duplicate-manager">
+        <div className="duplicate-manager-header">
+          <div>
+            <p className="eyebrow">Gestor de duplicados</p>
+            <h2>Revisión manual de autores inconsistentes</h2>
+            <p className="page-note">
+              Este bloque se actualiza tras cada importación. Aquí se pueden fusionar variantes del mismo autor o marcar
+              como revisados los casos con identidad insuficiente.
+            </p>
+          </div>
+          <button className="secondary-button duplicate-manager-button" type="button" onClick={() => void handleRecomputeDuplicates()}>
+            Recalcular candidatos
+          </button>
+        </div>
+
+        <div className="duplicate-manager-metrics">
+          <article className="duplicate-highlight-card">
+            <span>Pendientes</span>
+            <strong>{duplicates.length}</strong>
+          </article>
+          <article className="duplicate-highlight-card">
+            <span>Alta confianza</span>
+            <strong>{highConfidence}</strong>
+          </article>
+          <article className="duplicate-highlight-card">
+            <span>Identidad incompleta</span>
+            <strong>{incompleteIdentity}</strong>
+          </article>
+          <article className="duplicate-highlight-card">
+            <span>Regla apellidos</span>
+            <strong>{duplicates.filter((row) => row.reason.includes("apellido")).length}</strong>
+          </article>
+        </div>
+
+        <div className="duplicate-manager-banner">
+          Al conservar uno de los dos registros se fusionan sus relaciones en publicaciones, proyectos, informes,
+          propiedad y premios. El autor descartado deja de existir como entidad independiente y sus alias se conservan.
+        </div>
+
+        <DataTable
+          title="Candidatos a duplicado"
+          rows={duplicates}
+          columns={[
+            { key: "left", label: "Autor A", render: (row) => row.nombre_a },
+            { key: "right", label: "Autor B", render: (row) => (row.id_personal_b === null ? "-" : row.nombre_b) },
+            { key: "score", label: "Score", render: (row) => row.score.toFixed(2) },
+            { key: "reason", label: "Motivo", render: (row) => row.reason },
+            { key: "totalA", label: "Datos A", render: (row) => row.total_contributions_a },
+            { key: "totalB", label: "Datos B", render: (row) => (row.id_personal_b === null ? "-" : row.total_contributions_b) },
+            {
+              key: "actions",
+              label: "Acciones",
+              render: (row) => (
+                <div className="duplicate-actions">
+                  {row.id_personal_b !== null ? (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={reviewBusyId === row.id}
+                      onClick={() => void handleMerge(row.id, row.id_personal_a)}
+                    >
+                      Conservar A
+                    </button>
+                  ) : null}
+                  {row.id_personal_b !== null ? (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={reviewBusyId === row.id}
+                      onClick={() => void handleMerge(row.id, row.id_personal_b)}
+                    >
+                      Conservar B
+                    </button>
+                  ) : null}
+                  <button
+                    className={row.id_personal_b === null ? "secondary-button" : "danger-button"}
+                    type="button"
+                    disabled={reviewBusyId === row.id}
+                    onClick={() => void handleReject(row.id)}
+                  >
+                    {row.id_personal_b === null ? "Marcar revisado" : "Descartar"}
+                  </button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </section>
 
       <div className="dashboard-grid">
         <article className="card chart-card">

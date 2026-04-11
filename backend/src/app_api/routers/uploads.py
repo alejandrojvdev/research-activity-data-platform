@@ -1,19 +1,88 @@
 """Endpoint de subida de Excel que reutiliza el ETL existente."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+import pandas as pd
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel
 
 from etl.extract.excel_reader import read_excel
+from etl.import_schema import build_manual_dataframe, list_import_sheets
 from etl.load_core.loader import load_core
 from etl.load_stg.writer import load_staging
-from etl.shared.audit import register_load, update_status
+from etl.shared.audit import compute_hash_bytes, register_load, register_virtual_load, update_status
 from etl.transform.validators import filter_valid_rows
 
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
+
+
+class ManualUploadPayload(BaseModel):
+    sheet: str
+    values: dict[str, str | int | float | None]
+
+
+def _build_upload_response(
+    load_id: int,
+    filename: str,
+    sheets: dict[str, pd.DataFrame],
+    valid_sheets: dict[str, pd.DataFrame],
+    summary,
+    issues,
+) -> dict[str, object]:
+    issue_count_by_sheet: dict[str, int] = {}
+    for issue in issues:
+        issue_count_by_sheet[issue.sheet] = issue_count_by_sheet.get(issue.sheet, 0) + 1
+
+    return {
+        "load_id": load_id,
+        "filename": filename,
+        "inserted_rows": summary.inserted_rows,
+        "sheet_summaries": [
+            {
+                "sheet": sheet_name,
+                "source_rows": len(sheet_df),
+                "accepted_rows": len(valid_sheets.get(sheet_name, sheet_df.iloc[0:0])),
+                "rejected_rows": len(sheet_df) - len(valid_sheets.get(sheet_name, sheet_df.iloc[0:0])),
+                "inserted_rows": summary.per_sheet.get(sheet_name, 0),
+                "issue_count": issue_count_by_sheet.get(sheet_name, 0),
+            }
+            for sheet_name, sheet_df in sheets.items()
+        ],
+        "issues": [
+            {
+                "sheet": issue.sheet,
+                "row": issue.row,
+                "column": issue.column,
+                "message": issue.message,
+            }
+            for issue in issues
+        ],
+    }
+
+
+def _process_uploaded_sheets(
+    *,
+    load_id: int,
+    filename: str,
+    source_file: str,
+    sheets: dict[str, pd.DataFrame],
+) -> dict[str, object]:
+    load_staging(sheets, source_file=source_file, load_audit_id=load_id)
+    valid_sheets, issues = filter_valid_rows(sheets)
+    summary = load_core(valid_sheets)
+    status = "done_with_warnings" if issues else "done"
+    message = f"Carga finalizada. Insertados en core: {summary.inserted_rows}. Incidencias: {len(issues)}"
+    update_status(load_id, status, message)
+    return _build_upload_response(load_id, filename, sheets, valid_sheets, summary, issues)
+
+
+@router.get("/manual/schema")
+async def get_manual_import_schema() -> dict[str, object]:
+    return {"sheets": list_import_sheets()}
 
 
 @router.post("/excel")
@@ -27,42 +96,44 @@ async def upload_excel(file: UploadFile = File(...)) -> dict[str, object]:
     load_id = register_load(temp_path, source_user="web-ui")
     try:
         sheets = read_excel(temp_path)
-        load_staging(sheets, source_file=file.filename or temp_path.name, load_audit_id=load_id)
-        valid_sheets, issues = filter_valid_rows(sheets)
-        summary = load_core(valid_sheets)
-        issue_count_by_sheet: dict[str, int] = {}
-        for issue in issues:
-            issue_count_by_sheet[issue.sheet] = issue_count_by_sheet.get(issue.sheet, 0) + 1
-        status = "done_with_warnings" if issues else "done"
-        message = f"Carga finalizada. Insertados en core: {summary.inserted_rows}. Incidencias: {len(issues)}"
-        update_status(load_id, status, message)
-        return {
-            "load_id": load_id,
-            "filename": file.filename or temp_path.name,
-            "inserted_rows": summary.inserted_rows,
-            "sheet_summaries": [
-                {
-                    "sheet": sheet_name,
-                    "source_rows": len(sheet_df),
-                    "accepted_rows": len(valid_sheets.get(sheet_name, sheet_df.iloc[0:0])),
-                    "rejected_rows": len(sheet_df) - len(valid_sheets.get(sheet_name, sheet_df.iloc[0:0])),
-                    "inserted_rows": summary.per_sheet.get(sheet_name, 0),
-                    "issue_count": issue_count_by_sheet.get(sheet_name, 0),
-                }
-                for sheet_name, sheet_df in sheets.items()
-            ],
-            "issues": [
-                {
-                    "sheet": issue.sheet,
-                    "row": issue.row,
-                    "column": issue.column,
-                    "message": issue.message,
-                }
-                for issue in issues
-            ],
-        }
+        return _process_uploaded_sheets(
+            load_id=load_id,
+            filename=file.filename or temp_path.name,
+            source_file=file.filename or temp_path.name,
+            sheets=sheets,
+        )
     except Exception as exc:  # noqa: BLE001
         update_status(load_id, "error", str(exc))
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         temp_path.unlink(missing_ok=True)
+
+
+@router.post("/manual")
+async def upload_manual(payload: ManualUploadPayload) -> dict[str, object]:
+    try:
+        dataframe = build_manual_dataframe(payload.sheet, payload.values)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    filename = f"manual_{payload.sheet.lower()}.json"
+    payload_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    content = json.dumps(payload_dict, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    load_id = register_virtual_load(
+        filename=filename,
+        filesize=len(content),
+        filehash=compute_hash_bytes(content),
+        source_user="web-ui-manual",
+    )
+
+    try:
+        sheets = {payload.sheet: dataframe}
+        return _process_uploaded_sheets(
+            load_id=load_id,
+            filename=f"Entrada manual - {payload.sheet}",
+            source_file=filename,
+            sheets=sheets,
+        )
+    except Exception as exc:  # noqa: BLE001
+        update_status(load_id, "error", str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
