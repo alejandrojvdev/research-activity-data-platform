@@ -1,6 +1,8 @@
-import { useState } from "react";
+import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
 
 import hulatLogo from "./assets/logo-hulat.png";
+import uc3mLogo from "./assets/logo-uc3m.png";
 import { ImportPanel } from "./components/ImportPanel";
 import { AwardsPage } from "./pages/AwardsPage";
 import { AuthorsPage } from "./pages/AuthorsPage";
@@ -22,7 +24,97 @@ const TABS = [
   "TFEs",
 ] as const;
 
-export function App() {
+type AppView = "login" | "dashboard";
+
+function getCurrentView(): AppView {
+  if (typeof window === "undefined") {
+    return "login";
+  }
+
+  return window.location.hash === "#dashboard" ? "dashboard" : "login";
+}
+
+function redirectToDashboard() {
+  const dashboardUrl = new URL("index.html#dashboard", window.location.href);
+  window.location.assign(dashboardUrl.toString());
+}
+
+function LoginScreen() {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    redirectToDashboard();
+  }
+
+  return (
+    <main className="login-shell">
+      <section className="login-panel" aria-label="Acceso a la plataforma">
+        <div className="login-brand-panel">
+          <div className="login-brand-top">
+            <img
+              src={hulatLogo}
+              alt="Logo de Human Language and Accessibility Technologies Group"
+              className="login-brand-logo login-brand-logo-hulat"
+            />
+          </div>
+
+          <div className="login-brand-copy">
+            <p className="login-brand-kicker">Universidad Carlos III de Madrid</p>
+            <h1>Plataforma de Visualización de Datos HULAT</h1>
+          </div>
+
+          <div className="login-brand-bottom">
+            <img
+              src={uc3mLogo}
+              alt="Logo de la Universidad Carlos III de Madrid"
+              className="login-brand-logo login-brand-logo-uc3m"
+            />
+          </div>
+        </div>
+
+        <div className="login-form-panel">
+          <div className="login-form-card">
+            <div className="login-form-heading">
+              <p className="eyebrow login-eyebrow">Acceso</p>
+              <h2>Acceso Personal de Investigación</h2>
+            </div>
+
+            <form className="login-form" onSubmit={handleSubmit}>
+              <label className="login-field">
+                <span>Usuario</span>
+                <input
+                  className="login-input"
+                  type="text"
+                  name="username"
+                  autoComplete="off"
+                  placeholder="Introduce tu usuario"
+                />
+              </label>
+
+              <label className="login-field">
+                <span>{"Contrase\u00f1a"}</span>
+                <input
+                  className="login-input"
+                  type="password"
+                  name="password"
+                  autoComplete="off"
+                  placeholder={"Introduce tu contrase\u00f1a"}
+                />
+              </label>
+
+              <div className="login-actions">
+                <button className="login-submit" type="submit">
+                  Acceder
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function DashboardScreen() {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Publicaciones");
   const [showImportPanel, setShowImportPanel] = useState(false);
   const [dashboardRefreshToken, setDashboardRefreshToken] = useState(0);
@@ -78,4 +170,23 @@ export function App() {
       </main>
     </div>
   );
+}
+
+export function App() {
+  const [view, setView] = useState<AppView>(getCurrentView);
+
+  useEffect(() => {
+    function syncView() {
+      setView(getCurrentView());
+    }
+
+    window.addEventListener("hashchange", syncView);
+    syncView();
+
+    return () => {
+      window.removeEventListener("hashchange", syncView);
+    };
+  }, []);
+
+  return view === "dashboard" ? <DashboardScreen /> : <LoginScreen />;
 }

@@ -166,6 +166,7 @@ export type OutreachRow = {
   titulo_actividad: string;
   fecha_celebracion: string;
   tipo_actividad: string;
+  tipo_impacto: string | null;
   ambito_geografico: string | null;
   entidad_organizadora: string | null;
   observaciones: string | null;
@@ -192,7 +193,8 @@ export type EngagementSummary = {
   };
   outreach_years: YearCount[];
   outreach_types: Array<{ tipo_actividad: string; total: number }>;
-  outreach_scopes: Array<{ ambito_geografico: string; total: number }>;
+  outreach_impacts: Array<{ tipo_impacto: string | null; total: number }>;
+  outreach_scopes: Array<{ ambito_geografico: string | null; total: number }>;
   training_types: Array<{ tipo_formacion: string; total: number }>;
   training_locations: Array<{ ubicacion: string | null; total: number }>;
   outreach_rows: OutreachRow[];

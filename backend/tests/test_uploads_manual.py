@@ -16,6 +16,9 @@ async def test_manual_schema_endpoint_lists_excel_sheets():
     assert payload["sheets"][0]["name"] == "PUBLICACIONES"
     assert payload["sheets"][0]["fields"][0]["column"] == "titulo_publicacion*"
     assert payload["sheets"][0]["fields"][0]["required"] is True
+    divulgacion_sheet = next(sheet for sheet in payload["sheets"] if sheet["name"] == "ACTIVIDADES_DIVULGACION")
+    assert any(field["column"] == "tipo_impacto" for field in divulgacion_sheet["fields"])
+    assert any(field["column"] == "ambito_geografico" for field in divulgacion_sheet["fields"])
 
 
 @pytest.mark.anyio
@@ -95,3 +98,21 @@ async def test_manual_upload_rejects_completely_empty_form():
 
     assert exc_info.value.status_code == 400
     assert "al menos un campo" in str(exc_info.value.detail)
+
+
+def test_manual_dataframe_keeps_both_divulgacion_fields():
+    dataframe = uploads.build_manual_dataframe(
+        "ACTIVIDADES_DIVULGACION",
+        {
+            "titulo_actividad*": "Jornada 1",
+            "fecha_celebracion": "2024-05-12",
+            "tipo_actividad*": "Charla",
+            "tipo_impacto": "Institucional",
+            "ambito_geografico": "Nacional",
+        },
+    )
+
+    assert "tipo_impacto" in dataframe.columns
+    assert "ambito_geografico" in dataframe.columns
+    assert dataframe.iloc[0]["tipo_impacto"] == "Institucional"
+    assert dataframe.iloc[0]["ambito_geografico"] == "Nacional"

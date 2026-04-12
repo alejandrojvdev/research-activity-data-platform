@@ -108,6 +108,7 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
             ImportField("titulo_actividad*", "Titulo actividad", required=True),
             ImportField("fecha_celebracion", "Fecha celebracion", required=True, input_type="date"),
             ImportField("tipo_actividad*", "Tipo actividad", required=True),
+            ImportField("tipo_impacto", "Tipo impacto", required=False),
             ImportField("ambito_geografico", "Ambito geografico", required=False),
             ImportField("entidad_organizadora", "Entidad organizadora", required=False),
             ImportField("observaciones", "Observaciones", required=False, input_type="textarea"),
@@ -174,15 +175,17 @@ def build_manual_dataframe(sheet_name: str, values: dict[str, object]) -> pd.Dat
     if sheet is None:
         raise ValueError(f"Hoja no soportada: {sheet_name}")
 
+    normalized_values = dict(values)
+
     allowed_columns = {field.column for field in sheet.fields}
-    unknown_columns = sorted(set(values) - allowed_columns)
+    unknown_columns = sorted(set(normalized_values) - allowed_columns)
     if unknown_columns:
         raise ValueError(f"Campos no soportados para {sheet_name}: {', '.join(unknown_columns)}")
 
     row: dict[str, str] = {}
     has_content = False
     for field in sheet.fields:
-        raw = values.get(field.column, "")
+        raw = normalized_values.get(field.column, "")
         if raw is None:
             text = ""
         else:

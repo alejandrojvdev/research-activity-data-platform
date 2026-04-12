@@ -167,11 +167,13 @@ La aplicacion ya puede desplegarse completamente con Docker usando tres servicio
 
 Desde la raiz de `app/`:
 
-```bash
-docker compose up -d
+```powershell
+.\scripts\docker_up.ps1 -NoBuild
 ```
 
-Usa `--build` solo cuando hayas cambiado dependencias o necesites reconstruir imagenes. Si Docker no puede alcanzar Docker Hub, `docker compose up -d` seguira funcionando siempre que ya existan las imagenes locales `app-api` y `app-frontend`.
+Ese script intenta primero levantar el despliegue con imagenes desde `docker.io`. Si el registry principal falla por conectividad o resolucion, reintenta automaticamente con `mirror.gcr.io`.
+
+Si prefieres usar Docker Compose directamente, sigue estando disponible, pero en ese caso no hay fallback automatico de registry.
 
 ### URLs de acceso
 
@@ -188,8 +190,8 @@ docker compose down
 
 ### Reconstruir si cambias backend o frontend
 
-```bash
-docker compose up --build -d
+```powershell
+.\scripts\docker_up.ps1
 ```
 
 ### Ver logs
@@ -219,7 +221,7 @@ Para dejar la demo en un estado reproducible desde cero:
 Ese script hace lo siguiente:
 
 1. `docker compose down -v`
-2. `docker compose up -d` (o `.\scripts\reset_demo.ps1 -ForceBuild` si necesitas forzar reconstruccion)
+2. ejecuta `.\scripts\docker_up.ps1` para intentar `docker.io` y, si falla el registry, reintentar con `mirror.gcr.io`
 3. espera a que la API responda en `http://127.0.0.1:8000/health`
 4. recarga el fichero inicial `data/raw/data.xlsx` en la base
 
@@ -284,7 +286,7 @@ Cuando se te pida la contraseña, ingresa: `postgres`.
 *Dentro del contenedor Postgres (útil si no tienes cliente en el host):*
 
 ```bash
-docker exec -it postgres psql -U alejandro -d db
+docker exec -it uc3m-research-db psql -U alejandro -d db
 ```
 
 En este segundo ejemplo se usa el usuario `alejandro` y la base de datos `db`, que son los valores que tú empleas en tu entorno. Ajusta el nombre de usuario y de la base de datos según la configuración real. Una vez conectado verás el prompt de `psql` correspondiente al esquema usado.

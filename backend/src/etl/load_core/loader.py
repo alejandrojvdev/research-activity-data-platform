@@ -867,7 +867,8 @@ def _find_existing_divulgacion(
     titulo: str,
     fecha: date,
     tipo: str,
-    ambito: str | None,
+    tipo_impacto: str | None,
+    ambito_geografico: str | None,
     entidad: str | None,
     observaciones: str | None,
 ) -> int | None:
@@ -879,13 +880,14 @@ def _find_existing_divulgacion(
         WHERE titulo_actividad = %s
           AND fecha_celebracion = %s
           AND tipo_actividad = %s
+          AND tipo_impacto IS NOT DISTINCT FROM %s
           AND ambito_geografico IS NOT DISTINCT FROM %s
           AND entidad_organizadora IS NOT DISTINCT FROM %s
           AND observaciones IS NOT DISTINCT FROM %s
         ORDER BY id
         LIMIT 1
         """,
-        (titulo, fecha, tipo, ambito, entidad, observaciones),
+        (titulo, fecha, tipo, tipo_impacto, ambito_geografico, entidad, observaciones),
     )
 
 
@@ -1371,7 +1373,12 @@ def _insert_divulgacion(conn, df: pd.DataFrame) -> int:
     c_titulo = _find_col(df, ["titulo_actividad*", "titulo actividad", "titulo"])
     c_fecha = _find_col(df, ["fecha_celebracion*", "fecha celebracion"])
     c_tipo = _find_col(df, ["tipo_actividad*", "tipo actividad"])
+    c_tipo_impacto = _find_col(df, ["tipo_impacto", "tipo impacto"])
     c_ambito = _find_col(df, ["ambito_geografico", "ambito geografico"])
+    if c_tipo_impacto is None:
+        # Compatibilidad con ficheros previos a la separacion de columnas.
+        c_tipo_impacto = c_ambito
+        c_ambito = None
     c_entidad = _find_col(df, ["entidad_organizadora", "entidad organizadora"])
     c_observaciones = _find_col(df, ["observaciones"])
 
@@ -1381,23 +1388,27 @@ def _insert_divulgacion(conn, df: pd.DataFrame) -> int:
         fecha = _parse_date(_value(row, c_fecha))
         if not titulo or not tipo or fecha is None:
             continue
-        ambito = _value(row, c_ambito) or None
+        tipo_impacto = _value(row, c_tipo_impacto) or None
+        ambito_geografico = _value(row, c_ambito) or None
         entidad = _value(row, c_entidad) or None
         observaciones = _value(row, c_observaciones) or None
-        if _find_existing_divulgacion(conn, titulo, fecha, tipo, ambito, entidad, observaciones) is None:
+        if _find_existing_divulgacion(
+            conn, titulo, fecha, tipo, tipo_impacto, ambito_geografico, entidad, observaciones
+        ) is None:
             conn.execute(
                 """
                 INSERT INTO core.actividad_divulgacion (
-                    titulo_actividad, fecha_celebracion, tipo_actividad, ambito_geografico, entidad_organizadora,
-                    observaciones
+                    titulo_actividad, fecha_celebracion, tipo_actividad, tipo_impacto, ambito_geografico,
+                    entidad_organizadora, observaciones
                 )
-                VALUES (%s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     titulo,
                     fecha,
                     tipo,
-                    ambito,
+                    tipo_impacto,
+                    ambito_geografico,
                     entidad,
                     observaciones,
                 ),
@@ -1461,6 +1472,42 @@ def _ensure_core_optional_columns(conn) -> None:
         """
         ALTER TABLE core.propiedad_intelectual_software
           DROP COLUMN IF EXISTS ambito
+        """
+    )
+    conn.execute(
+        """
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'core'
+              AND table_name = 'actividad_divulgacion'
+              AND column_name = 'ambito_geografico'
+          ) AND NOT EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'core'
+              AND table_name = 'actividad_divulgacion'
+              AND column_name = 'tipo_impacto'
+          ) THEN
+            ALTER TABLE core.actividad_divulgacion
+              RENAME COLUMN ambito_geografico TO tipo_impacto;
+          END IF;
+        END
+        $$;
+        """
+    )
+    conn.execute(
+        """
+        ALTER TABLE core.actividad_divulgacion
+          ADD COLUMN IF NOT EXISTS tipo_impacto TEXT
+        """
+    )
+    conn.execute(
+        """
+        ALTER TABLE core.actividad_divulgacion
+          ADD COLUMN IF NOT EXISTS ambito_geografico TEXT
         """
     )
     conn.execute(

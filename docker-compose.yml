@@ -1,7 +1,9 @@
+name: uc3m-research-platform
+
 services:
   db:
-    image: postgres:16
-    container_name: postgres
+    image: ${POSTGRES_IMAGE:-docker.io/library/postgres:16}
+    container_name: uc3m-research-db
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     environment:
@@ -21,7 +23,10 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: cesya-api
+      args:
+        PYTHON_BASE_IMAGE: ${PYTHON_BASE_IMAGE:-docker.io/library/python:3.13-slim}
+    image: ${API_IMAGE:-uc3m-research-api:latest}
+    container_name: uc3m-research-api
     depends_on:
       db:
         condition: service_healthy
@@ -40,7 +45,11 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    container_name: cesya-frontend
+      args:
+        NODE_BASE_IMAGE: ${NODE_BASE_IMAGE:-docker.io/library/node:22-alpine}
+        NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-docker.io/library/nginx:1.27-alpine}
+    image: ${FRONTEND_IMAGE:-uc3m-research-frontend:latest}
+    container_name: uc3m-research-frontend
     depends_on:
       api:
         condition: service_started
@@ -49,4 +58,4 @@ services:
 
 volumes:
   pgdata:
-    name: pgdata
+    name: uc3m-research-pgdata

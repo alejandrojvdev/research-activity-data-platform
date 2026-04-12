@@ -1,6 +1,13 @@
 :root {
+  --uc3m-blue: #00539b;
+  --uc3m-blue-deep: #003b78;
+  --uc3m-blue-soft: #d7e8f8;
+  --surface-white: #ffffff;
+  --surface-muted: #f4f7fb;
+  --ink-strong: #10243f;
+  --ink-soft: #5c7088;
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  color: #10243f;
+  color: var(--ink-strong);
   background:
     radial-gradient(circle at top right, rgba(216, 133, 47, 0.14), transparent 30%),
     linear-gradient(180deg, #f4f7fb 0%, #ffffff 28%);
@@ -15,7 +22,12 @@
 body {
   margin: 0;
   min-width: 320px;
+  min-height: 100vh;
   background: transparent;
+}
+
+#root {
+  min-height: 100vh;
 }
 
 button,
@@ -29,6 +41,292 @@ table {
 .app-shell {
   width: 100%;
   margin: 0 auto;
+  min-height: 100vh;
+}
+
+.login-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.login-panel {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 0.9fr);
+  background: var(--surface-white);
+  overflow: hidden;
+}
+
+.login-brand-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(18px, 2.4vh, 36px);
+  padding: clamp(24px, 4vw, 46px) clamp(24px, 3.8vw, 44px) clamp(24px, 3.4vw, 40px);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.12), transparent 42%),
+    linear-gradient(160deg, var(--uc3m-blue-deep) 0%, var(--uc3m-blue) 58%, #0b6dbb 100%);
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.login-brand-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1px;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.login-brand-top,
+.login-brand-bottom {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.login-brand-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.4vh, 14px);
+  max-width: min(420px, 100%);
+}
+
+.login-brand-copy h1,
+.login-form-heading h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.login-brand-copy h1 {
+  max-width: 8ch;
+  font-size: clamp(2.5rem, 4.8vw, 5.7rem);
+  line-height: 0.9;
+}
+
+.login-brand-kicker {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.login-brand-logo {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.login-brand-logo-hulat {
+  width: clamp(150px, 16vw, 220px);
+  max-width: 52%;
+  max-height: 13vh;
+}
+
+.login-brand-logo-uc3m {
+  width: clamp(170px, 19vw, 260px);
+  max-width: 58%;
+  max-height: 22vh;
+}
+
+.login-form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(26px, 4vw, 54px) clamp(24px, 4vw, 48px);
+  background:
+    radial-gradient(circle at top right, rgba(0, 83, 155, 0.08), transparent 24%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbfd 100%);
+  overflow: hidden;
+}
+
+.login-form-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.8vh, 30px);
+}
+
+.login-form-heading {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.2vh, 10px);
+}
+
+.login-form-heading h2 {
+  font-size: clamp(1.9rem, 3vw, 3.3rem);
+  line-height: 1.02;
+  color: #15365a;
+}
+
+.login-form-heading p {
+  margin: 0;
+  font-size: clamp(0.98rem, 1.15vw, 1.08rem);
+  color: var(--ink-soft);
+}
+
+.login-eyebrow {
+  margin-bottom: 0;
+  color: var(--uc3m-blue);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2vh, 22px);
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #15365a;
+  font-weight: 600;
+}
+
+.login-input {
+  width: 100%;
+  border: 2px solid rgba(16, 36, 63, 0.18);
+  background: var(--surface-white);
+  min-height: clamp(50px, 6.4vh, 64px);
+  padding: clamp(12px, 1.6vh, 14px) 16px;
+  color: var(--ink-strong);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.login-input::placeholder {
+  color: #8192a6;
+}
+
+.login-input:hover {
+  border-color: rgba(0, 83, 155, 0.4);
+}
+
+.login-input:focus {
+  outline: none;
+  border-color: var(--uc3m-blue);
+  box-shadow: 0 0 0 4px rgba(0, 83, 155, 0.12);
+  transform: translateY(-1px);
+}
+
+.login-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: clamp(0px, 0.8vh, 8px);
+}
+
+.login-submit {
+  min-width: 136px;
+  min-height: 52px;
+  border: 0;
+  padding: 13px 18px;
+  background: linear-gradient(135deg, var(--uc3m-blue-deep) 0%, var(--uc3m-blue) 100%);
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(0, 83, 155, 0.22);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+
+.login-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(0, 83, 155, 0.28);
+  filter: saturate(1.08);
+}
+
+.login-submit:focus-visible {
+  outline: 3px solid rgba(0, 83, 155, 0.18);
+  outline-offset: 3px;
+}
+
+@media (max-height: 860px) and (min-width: 1025px) {
+  .login-brand-copy h1 {
+    font-size: clamp(2.2rem, 4.2vw, 4.8rem);
+  }
+
+  .login-brand-logo-hulat {
+    max-height: 10vh;
+  }
+
+  .login-brand-logo-uc3m {
+    max-height: 18vh;
+  }
+
+  .login-form-heading h2 {
+    font-size: clamp(1.75rem, 2.6vw, 2.7rem);
+  }
+
+  .login-form-heading p {
+    font-size: 0.98rem;
+  }
+
+  .login-input {
+    min-height: 48px;
+  }
+}
+
+@media (max-height: 740px) and (min-width: 1025px) {
+  .login-brand-panel,
+  .login-form-panel {
+    padding-top: 22px;
+    padding-bottom: 22px;
+  }
+
+  .login-brand-copy h1 {
+    font-size: clamp(2rem, 3.8vw, 4.1rem);
+  }
+
+  .login-brand-kicker,
+  .login-eyebrow {
+    font-size: 0.72rem;
+  }
+
+  .login-brand-logo-uc3m {
+    max-height: 15vh;
+  }
+
+  .login-form-card {
+    gap: 16px;
+  }
+
+  .login-form {
+    gap: 14px;
+  }
+
+  .login-input {
+    min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .login-submit {
+    min-height: 48px;
+  }
 }
 
 .hero {
@@ -836,6 +1134,36 @@ tbody tr:hover {
 }
 
 @media (max-width: 1024px) {
+  .login-panel {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: auto;
+  }
+
+  .login-brand-panel::after {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 1px;
+  }
+
+  .login-brand-panel,
+  .login-form-panel {
+    padding: 36px 30px;
+  }
+
+  .login-brand-copy h1 {
+    max-width: 10ch;
+    font-size: clamp(2.4rem, 7vw, 4.3rem);
+  }
+
+  .login-brand-logo-hulat,
+  .login-brand-logo-uc3m {
+    max-width: min(220px, 48%);
+  }
+
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
@@ -864,6 +1192,28 @@ tbody tr:hover {
 }
 
 @media (max-width: 768px) {
+  .login-brand-panel,
+  .login-form-panel {
+    padding: 28px 22px;
+  }
+
+  .login-brand-copy h1 {
+    max-width: none;
+    font-size: clamp(2rem, 10vw, 3rem);
+  }
+
+  .login-form-card {
+    width: 100%;
+  }
+
+  .login-actions {
+    justify-content: stretch;
+  }
+
+  .login-submit {
+    width: 100%;
+  }
+
   .hero {
     grid-template-columns: 120px minmax(0, 1fr);
   }

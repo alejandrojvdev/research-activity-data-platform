@@ -69,7 +69,7 @@ def test_loader_persists_optional_excel_fields_into_core():
                 "titulo_publicacion*": "Titulo 1",
                 "tipo_publicacion*": "Articulo",
                 "anio": "2024",
-                "revista_referencia": "Revista CESyA",
+                "revista_referencia": "Revista Institucional",
                 "descripcion": "Descripcion pub",
             }
         ]
@@ -98,6 +98,7 @@ def test_loader_persists_optional_excel_fields_into_core():
                 "titulo_actividad*": "Jornada 1",
                 "fecha_celebracion": "2024-05-12",
                 "tipo_actividad*": "Charla",
+                "tipo_impacto": "Institucional",
                 "ambito_geografico": "Nacional",
                 "entidad_organizadora": "UC3M",
                 "observaciones": "Con streaming",
@@ -112,7 +113,7 @@ def test_loader_persists_optional_excel_fields_into_core():
 
     publication_sql, publication_params = _find_call(conn, "INSERT INTO core.publicacion")
     assert "revista_referencia" in publication_sql
-    assert publication_params[4] == "Revista CESyA"
+    assert publication_params[4] == "Revista Institucional"
 
     propiedad_sql, propiedad_params = _find_call(conn, "INSERT INTO core.propiedad_intelectual_software")
     assert "descripcion" in propiedad_sql
@@ -123,8 +124,33 @@ def test_loader_persists_optional_excel_fields_into_core():
     assert informe_params[3] == "Descripcion informe"
 
     divulgacion_sql, divulgacion_params = _find_call(conn, "INSERT INTO core.actividad_divulgacion")
+    assert "tipo_impacto" in divulgacion_sql
+    assert "ambito_geografico" in divulgacion_sql
+    assert divulgacion_params[3] == "Institucional"
+    assert divulgacion_params[4] == "Nacional"
     assert "observaciones" in divulgacion_sql
-    assert divulgacion_params[5] == "Con streaming"
+    assert divulgacion_params[6] == "Con streaming"
+
+
+def test_loader_maps_legacy_divulgacion_scope_column_to_tipo_impacto():
+    conn = FakeConn()
+
+    divulgacion = pd.DataFrame(
+        [
+            {
+                "titulo_actividad*": "Jornada legacy",
+                "fecha_celebracion": "2024-05-12",
+                "tipo_actividad*": "Charla",
+                "ambito_geografico": "Institucional",
+            }
+        ]
+    )
+
+    _insert_divulgacion(conn, divulgacion)
+
+    _, divulgacion_params = _find_call(conn, "INSERT INTO core.actividad_divulgacion")
+    assert divulgacion_params[3] == "Institucional"
+    assert divulgacion_params[4] is None
 
 
 def test_loader_skips_inserting_rows_that_already_exist_in_core():

@@ -16,6 +16,29 @@ def _rows(cur: psycopg.Cursor) -> list[dict]:
     return [dict(row) for row in cur.fetchall()]
 
 
+def _divulgacion_columns(conn: psycopg.Connection) -> tuple[str | None, str | None]:
+    columns = {
+        row["column_name"]
+        for row in _rows(
+            conn.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'core'
+                  AND table_name = 'actividad_divulgacion'
+                """
+            )
+        )
+    }
+    impact_column = "tipo_impacto" if "tipo_impacto" in columns else None
+    scope_column = "ambito_geografico" if "ambito_geografico" in columns else None
+
+    if impact_column is None and scope_column is not None:
+        # Compatibilidad con BDs previas a la separacion del campo.
+        return scope_column, None
+    return impact_column, scope_column
+
+
 def _build_people_activity(
     conn: psycopg.Connection,
 ) -> list[dict[str, int | str]]:
@@ -452,6 +475,9 @@ def reports_summary(
 def engagement_summary(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, object]:
+    impact_column, scope_column = _divulgacion_columns(conn)
+    impact_expr = f"{impact_column}" if impact_column else "NULL::TEXT"
+    scope_expr = f"{scope_column}" if scope_column else "NULL::TEXT"
     metrics = dict(
         conn.execute(
             """
@@ -488,15 +514,33 @@ def engagement_summary(
             """
         )
     )
-    outreach_scopes = _rows(
-        conn.execute(
-            """
-            SELECT ambito_geografico, COUNT(*)::INTEGER AS total
-            FROM core.actividad_divulgacion
-            GROUP BY ambito_geografico
-            ORDER BY total DESC, ambito_geografico ASC
-            """
+    outreach_impacts = (
+        _rows(
+            conn.execute(
+                f"""
+                SELECT {impact_expr} AS tipo_impacto, COUNT(*)::INTEGER AS total
+                FROM core.actividad_divulgacion
+                GROUP BY 1
+                ORDER BY total DESC, 1 ASC
+                """
+            )
         )
+        if impact_column
+        else []
+    )
+    outreach_scopes = (
+        _rows(
+            conn.execute(
+                f"""
+                SELECT {scope_expr} AS ambito_geografico, COUNT(*)::INTEGER AS total
+                FROM core.actividad_divulgacion
+                GROUP BY 1
+                ORDER BY total DESC, 1 ASC
+                """
+            )
+        )
+        if scope_column
+        else []
     )
     training_types = _rows(
         conn.execute(
@@ -520,13 +564,14 @@ def engagement_summary(
     )
     outreach_rows = _rows(
         conn.execute(
-            """
+            f"""
             SELECT
               id,
               titulo_actividad,
               fecha_celebracion,
               tipo_actividad,
-              ambito_geografico,
+              {impact_expr} AS tipo_impacto,
+              {scope_expr} AS ambito_geografico,
               entidad_organizadora,
               observaciones
             FROM core.actividad_divulgacion
@@ -555,6 +600,7 @@ def engagement_summary(
         "metrics": metrics,
         "outreach_years": outreach_years,
         "outreach_types": outreach_types,
+        "outreach_impacts": outreach_impacts,
         "outreach_scopes": outreach_scopes,
         "training_types": training_types,
         "training_locations": training_locations,

@@ -111,7 +111,24 @@ export function EngagementPage() {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Ámbito de divulgación</h2>
+            <h2>Tipo de impacto</h2>
+          </div>
+          <div className="chart-area">
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={data?.outreach_impacts ?? []}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="tipo_impacto" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Bar dataKey="total" fill="#3a7d6f" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </article>
+
+        <article className="card chart-card">
+          <div className="card-heading">
+            <h2>Ambito geografico</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -120,7 +137,7 @@ export function EngagementPage() {
                 <XAxis dataKey="ambito_geografico" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#3a7d6f" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill="#8862b5" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -151,7 +168,8 @@ export function EngagementPage() {
           { key: "title", label: "Título", render: (row) => row.titulo_actividad },
           { key: "date", label: "Fecha", render: (row) => formatDate(row.fecha_celebracion) },
           { key: "type", label: "Tipo", render: (row) => row.tipo_actividad },
-          { key: "scope", label: "Ámbito", render: (row) => formatText(row.ambito_geografico) },
+          { key: "impact", label: "Impacto", render: (row) => formatText(row.tipo_impacto) },
+          { key: "scope", label: "Ambito", render: (row) => formatText(row.ambito_geografico) },
           { key: "entity", label: "Entidad", render: (row) => formatText(row.entidad_organizadora) },
         ]}
       />

@@ -28,26 +28,36 @@ function Invoke-DockerCompose {
     }
 }
 
+function Invoke-RobustDockerUp {
+    $scriptPath = Join-Path $PSScriptRoot "docker_up.ps1"
+
+    & $scriptPath
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "scripts/docker_up.ps1 ha fallado."
+    }
+}
+
 Write-Host "Parando y eliminando servicios y volumenes..." -ForegroundColor Cyan
 Invoke-DockerCompose -Arguments @("down", "-v")
 
 if ($ForceBuild) {
     Write-Host "Reconstruyendo y levantando el despliegue completo..." -ForegroundColor Cyan
-    Invoke-DockerCompose -Arguments @("up", "--build", "-d")
+    Invoke-RobustDockerUp
 } else {
     Write-Host "Intentando reconstruir el despliegue..." -ForegroundColor Cyan
     try {
-        Invoke-DockerCompose -Arguments @("up", "--build", "-d")
+        Invoke-RobustDockerUp
     } catch {
-        $hasApiImage = Test-LocalComposeImage "app-api:latest"
-        $hasFrontendImage = Test-LocalComposeImage "app-frontend:latest"
+        $hasApiImage = Test-LocalComposeImage "uc3m-research-api:latest"
+        $hasFrontendImage = Test-LocalComposeImage "uc3m-research-frontend:latest"
 
         if (-not ($hasApiImage -and $hasFrontendImage)) {
             throw
         }
 
         Write-Warning "La reconstruccion ha fallado, normalmente por conectividad con Docker Hub."
-        Write-Warning "Se reutilizaran las imagenes locales app-api:latest y app-frontend:latest."
+        Write-Warning "Se reutilizaran las imagenes locales uc3m-research-api:latest y uc3m-research-frontend:latest."
         Invoke-DockerCompose -Arguments @("up", "-d")
     }
 }
