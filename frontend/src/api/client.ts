@@ -24,16 +24,14 @@ export type Publication = {
 export type PublicationsSummary = {
   metrics: {
     total_publications: number;
-    with_doi: number;
-    with_isbn: number;
-    with_editorial: number;
     publication_types: number;
-    latest_year: number | null;
+    unique_authors: number;
+    collaborative_publications: number;
   };
   type_stats: Array<{ tipo_publicacion: string; total: number }>;
   year_stats: YearCount[];
   author_stats: Array<{ nombre: string; total: number }>;
-  editorial_stats: Array<{ editorial: string; total: number }>;
+  collaboration_stats: Array<{ pair: string; total: number }>;
   rows: Publication[];
 };
 
@@ -242,9 +240,7 @@ export type ThesesSummary = {
   metrics: {
     total_theses: number;
     thesis_types: number;
-    with_tutor: number;
-    first_defense: string | null;
-    latest_defense: string | null;
+    directors: number;
   };
   type_stats: Array<{ tipo_proyecto: string; total: number }>;
   defense_years: YearCount[];

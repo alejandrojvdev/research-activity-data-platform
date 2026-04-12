@@ -16,9 +16,10 @@ import { fetchAwardsSummary, type AwardsSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
+import { CHART_PALETTE, CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { formatText } from "../utils/formatters";
 
-const PIE_COLORS = ["#214f87", "#3a7d6f", "#d8852f", "#b13c2e"];
+const PIE_COLORS = CHART_PALETTE;
 
 export function AwardsPage() {
   const [data, setData] = useState<AwardsSummary | null>(null);
@@ -26,6 +27,7 @@ export function AwardsPage() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       try {
         const summary = await fetchAwardsSummary();
@@ -35,10 +37,11 @@ export function AwardsPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de premios");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de premios");
         }
       }
     }
+
     void load();
     return () => {
       cancelled = true;
@@ -58,18 +61,15 @@ export function AwardsPage() {
       <MetricCards
         items={[
           { label: "Premios", value: data?.metrics.total_awards },
-          { label: "Recibidos", value: data?.metrics.received_awards },
-          { label: "Otorgados", value: data?.metrics.granted_awards },
-          { label: "Primer año", value: data?.metrics.first_year },
-          { label: "Último año", value: data?.metrics.latest_year },
           { label: "Personas reconocidas", value: data?.metrics.people_recognized },
+          { label: "Tipos de premio", value: data?.type_stats.length ?? 0 },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Premios por año</h2>
+            <h2>Premios por ano</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -78,7 +78,7 @@ export function AwardsPage() {
                 <XAxis dataKey="year" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -89,16 +89,18 @@ export function AwardsPage() {
             <h2>Tipo de premio</h2>
           </div>
           <div className="chart-area pie-layout">
-            <ResponsiveContainer width="55%" height={280}>
-              <PieChart>
-                <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_premio" innerRadius={58} outerRadius={92}>
-                  {(data?.type_stats ?? []).map((entry, index) => (
-                    <Cell key={entry.tipo_premio} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="pie-chart-figure">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_premio" innerRadius={58} outerRadius={92}>
+                    {(data?.type_stats ?? []).map((entry, index) => (
+                      <Cell key={entry.tipo_premio} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
             <ul className="legend-list">
               {(data?.type_stats ?? []).map((entry, index) => (
                 <li key={entry.tipo_premio}>
@@ -115,7 +117,7 @@ export function AwardsPage() {
           <div className="card-heading">
             <h2>Personas premiadas con mayor recurrencia</h2>
           </div>
-          <HorizontalBarChart data={data?.people_stats ?? []} labelKey="nombre" valueKey="total" color="#b13c2e" />
+          <HorizontalBarChart data={data?.people_stats ?? []} labelKey="nombre" valueKey="total" color={CHART_SECONDARY} />
         </article>
       </div>
 
@@ -123,11 +125,11 @@ export function AwardsPage() {
         title="Detalle de premios"
         rows={data?.rows ?? []}
         columns={[
-          { key: "title", label: "Título", render: (row) => formatText(row.titulo) },
-          { key: "year", label: "Año", render: (row) => row.anio ?? "-" },
+          { key: "title", label: "Titulo", render: (row) => formatText(row.titulo) },
+          { key: "year", label: "Ano", render: (row) => row.anio ?? "-" },
           { key: "type", label: "Tipo", render: (row) => row.tipo_premio },
           { key: "call", label: "Convocatoria", render: (row) => formatText(row.convocatoria) },
-          { key: "category", label: "Categoría", render: (row) => formatText(row.categoria) },
+          { key: "category", label: "Categoria", render: (row) => formatText(row.categoria) },
           { key: "people", label: "Personal", render: (row) => formatText(row.personal) },
         ]}
       />

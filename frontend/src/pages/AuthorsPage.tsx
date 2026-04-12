@@ -20,6 +20,7 @@ import {
 } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { MetricCards } from "../components/MetricCards";
+import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
 
 type AuthorsPageProps = {
   refreshToken?: number;
@@ -47,7 +48,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
       setError(null);
     } catch (err) {
       if (!cancelledRef?.cancelled) {
-        setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de autores");
+        setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de autores");
       }
     } finally {
       if (!cancelledRef?.cancelled) {
@@ -111,13 +112,14 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
 
   const highConfidence = duplicates.filter((row) => row.score >= 0.94).length;
   const incompleteIdentity = duplicates.filter((row) => row.id_personal_b === null).length;
+  const peopleWithActivity = (data?.rows ?? []).filter((row) => row.total_contributions > 0).length;
 
   return (
     <section className="dashboard-page">
       <div className="page-heading">
         <div>
           <p className="eyebrow">Autores</p>
-          <h2>Personal investigador, presencia por dominio y revisión de duplicados</h2>
+          <h2>Personas investigadoras y presencia por dominio</h2>
         </div>
         {loading ? <p className="inline-loading">Cargando autores...</p> : null}
         {error ? <p className="inline-error">{error}</p> : null}
@@ -126,22 +128,68 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
       <MetricCards
         items={[
           { label: "Personas totales", value: data?.metrics.total_people },
-          { label: "Con publicaciones", value: data?.metrics.with_publications },
-          { label: "Con proyectos", value: data?.metrics.with_projects },
-          { label: "Con informes", value: data?.metrics.with_reports },
-          { label: "Con propiedad", value: data?.metrics.with_properties },
+          { label: "Con actividad", value: peopleWithActivity },
           { label: "Multidominio", value: data?.metrics.multi_domain_people },
+        ]}
+      />
+
+      <div className="dashboard-grid">
+        <article className="card chart-card">
+          <div className="card-heading">
+            <h2>Presencia por dominio</h2>
+          </div>
+          <div className="chart-area">
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={data?.domain_presence ?? []}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="domain" angle={-15} textAnchor="end" height={70} />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Bar dataKey="people" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </article>
+
+        <article className="card chart-card">
+          <div className="card-heading">
+            <h2>Cruce entre dominios</h2>
+          </div>
+          <div className="chart-area">
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={data?.domain_mix ?? []}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="active_domains" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Bar dataKey="total_people" fill={CHART_TERTIARY} radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </article>
+      </div>
+
+      <DataTable
+        title="Detalle de autores y contribuciones"
+        rows={data?.rows ?? []}
+        columns={[
+          { key: "name", label: "Nombre", render: (row) => row.nombre },
+          { key: "pubs", label: "Publicaciones", render: (row) => row.publications },
+          { key: "projects", label: "Proyectos", render: (row) => row.projects },
+          { key: "reports", label: "Informes", render: (row) => row.reports },
+          { key: "property", label: "Patentes y marcas", render: (row) => row.properties },
+          { key: "awards", label: "Premios", render: (row) => row.awards },
+          { key: "total", label: "Total", render: (row) => row.total_contributions },
         ]}
       />
 
       <section className="duplicate-manager">
         <div className="duplicate-manager-header">
           <div>
-            <p className="eyebrow">Gestor de duplicados</p>
-            <h2>Revisión manual de autores inconsistentes</h2>
+            <p className="eyebrow">Calidad del dato</p>
+            <h2>Revision de posibles duplicados</h2>
             <p className="page-note">
-              Este bloque se actualiza tras cada importación. Aquí se pueden fusionar variantes del mismo autor o marcar
-              como revisados los casos con identidad insuficiente.
+              Este bloque queda separado de los indicadores principales y sirve para mantenimiento del dato.
             </p>
           </div>
           <button className="secondary-button duplicate-manager-button" type="button" onClick={() => void handleRecomputeDuplicates()}>
@@ -166,11 +214,6 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
             <span>Regla apellidos</span>
             <strong>{duplicates.filter((row) => row.reason.includes("apellido")).length}</strong>
           </article>
-        </div>
-
-        <div className="duplicate-manager-banner">
-          Al conservar uno de los dos registros se fusionan sus relaciones en publicaciones, proyectos, informes,
-          propiedad y premios. El autor descartado deja de existir como entidad independiente y sus alias se conservan.
         </div>
 
         <DataTable
@@ -222,56 +265,6 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
           ]}
         />
       </section>
-
-      <div className="dashboard-grid">
-        <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Presencia por dominio</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.domain_presence ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="domain" angle={-15} textAnchor="end" height={70} />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="people" fill="#214f87" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </article>
-
-        <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Intensidad de cruce entre dominios</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.domain_mix ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="active_domains" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total_people" fill="#3a7d6f" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </article>
-      </div>
-
-      <DataTable
-        title="Detalle de autores y contribuciones"
-        rows={data?.rows ?? []}
-        columns={[
-          { key: "name", label: "Nombre", render: (row) => row.nombre },
-          { key: "pubs", label: "Publicaciones", render: (row) => row.publications },
-          { key: "projects", label: "Proyectos", render: (row) => row.projects },
-          { key: "reports", label: "Informes", render: (row) => row.reports },
-          { key: "property", label: "Patentes y marcas", render: (row) => row.properties },
-          { key: "awards", label: "Premios", render: (row) => row.awards },
-          { key: "total", label: "Total", render: (row) => row.total_contributions },
-        ]}
-      />
     </section>
   );
 }

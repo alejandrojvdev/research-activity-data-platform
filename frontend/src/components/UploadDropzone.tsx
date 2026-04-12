@@ -62,6 +62,7 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
     <>
       <section {...getRootProps()} className={isDragActive ? "dropzone active" : "dropzone"}>
         <input {...getInputProps()} />
+        <span className="dropzone-kicker">Excel</span>
         <strong>Subir plantilla Excel</strong>
         <p>Arrastra el fichero aqui o haz clic para seleccionarlo.</p>
         <small>{status}</small>

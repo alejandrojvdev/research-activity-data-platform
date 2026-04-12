@@ -13,6 +13,7 @@ import { fetchReportsSummary, type ReportsSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
+import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { truncate } from "../utils/formatters";
 
 export function ReportsPage() {
@@ -21,6 +22,7 @@ export function ReportsPage() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       try {
         const summary = await fetchReportsSummary();
@@ -30,22 +32,25 @@ export function ReportsPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de informes");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de informes");
         }
       }
     }
+
     void load();
     return () => {
       cancelled = true;
     };
   }, []);
 
+  const collaborativeReports = (data?.rows ?? []).filter((row) => row.author_count > 1).length;
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
         <div>
           <p className="eyebrow">Informes</p>
-          <h2>Producción documental reciente y red de autoría</h2>
+          <h2>Produccion documental, evolucion y autoria</h2>
         </div>
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
@@ -53,17 +58,15 @@ export function ReportsPage() {
       <MetricCards
         items={[
           { label: "Informes", value: data?.metrics.total_reports },
-          { label: "Años activos", value: data?.metrics.active_years },
-          { label: "Primer año", value: data?.metrics.first_year },
-          { label: "Último año", value: data?.metrics.latest_year },
-          { label: "Autores únicos", value: data?.metrics.unique_authors },
+          { label: "Autores unicos", value: data?.metrics.unique_authors },
+          { label: "Con coautoria", value: collaborativeReports },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Informes por año</h2>
+            <h2>Informes por ano</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -72,7 +75,7 @@ export function ReportsPage() {
                 <XAxis dataKey="year" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -80,9 +83,9 @@ export function ReportsPage() {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Autores más recurrentes</h2>
+            <h2>Autores mas recurrentes</h2>
           </div>
-          <HorizontalBarChart data={data?.author_stats ?? []} labelKey="nombre" valueKey="total" color="#b13c2e" />
+          <HorizontalBarChart data={data?.author_stats ?? []} labelKey="nombre" valueKey="total" color={CHART_SECONDARY} />
         </article>
       </div>
 
@@ -90,11 +93,11 @@ export function ReportsPage() {
         title="Detalle de informes"
         rows={data?.rows ?? []}
         columns={[
-          { key: "title", label: "Título", render: (row) => row.titulo_informe },
-          { key: "year", label: "Año", render: (row) => row.anio ?? "-" },
+          { key: "title", label: "Titulo", render: (row) => row.titulo_informe },
+          { key: "year", label: "Ano", render: (row) => row.anio ?? "-" },
           { key: "authors", label: "Autores", render: (row) => row.autores || "-" },
-          { key: "count", label: "Nº autores", render: (row) => row.author_count },
-          { key: "desc", label: "Descripción", render: (row) => truncate(row.descripcion, 140) },
+          { key: "count", label: "N autores", render: (row) => row.author_count },
+          { key: "desc", label: "Descripcion", render: (row) => truncate(row.descripcion, 140) },
         ]}
       />
     </section>

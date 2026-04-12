@@ -15,9 +15,10 @@ import {
 import { fetchEngagementSummary, type EngagementSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { MetricCards } from "../components/MetricCards";
+import { CHART_PALETTE, CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
 import { formatDate, formatText } from "../utils/formatters";
 
-const PIE_COLORS = ["#214f87", "#3a7d6f", "#d8852f", "#b13c2e", "#8862b5", "#bc4c7b"];
+const PIE_COLORS = CHART_PALETTE;
 
 export function EngagementPage() {
   const [data, setData] = useState<EngagementSummary | null>(null);
@@ -25,6 +26,7 @@ export function EngagementPage() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       try {
         const summary = await fetchEngagementSummary();
@@ -34,10 +36,11 @@ export function EngagementPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de divulgación y formación");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de divulgacion y formacion");
         }
       }
     }
+
     void load();
     return () => {
       cancelled = true;
@@ -48,26 +51,24 @@ export function EngagementPage() {
     <section className="dashboard-page">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Divulgación y formación</p>
-          <h2>Actividad pública, formativa y presencia institucional</h2>
+          <p className="eyebrow">Divulgacion y formacion</p>
+          <h2>Actividad de divulgacion por tipo, ambito y evolucion</h2>
         </div>
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
 
       <MetricCards
         items={[
-          { label: "Divulgación", value: data?.metrics.outreach_total },
-          { label: "Formación", value: data?.metrics.training_total },
-          { label: "Actividades", value: data?.metrics.total_activities },
+          { label: "Divulgacion", value: data?.metrics.outreach_total },
+          { label: "Formacion", value: data?.metrics.training_total },
           { label: "Organizadores", value: data?.metrics.outreach_organizers },
-          { label: "Entidades formativas", value: data?.metrics.training_hosts },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Divulgación por año</h2>
+            <h2>Divulgacion por ano</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -76,7 +77,7 @@ export function EngagementPage() {
                 <XAxis dataKey="year" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -84,19 +85,21 @@ export function EngagementPage() {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Tipos de divulgación</h2>
+            <h2>Tipos de divulgacion</h2>
           </div>
           <div className="chart-area pie-layout">
-            <ResponsiveContainer width="55%" height={280}>
-              <PieChart>
-                <Pie data={data?.outreach_types ?? []} dataKey="total" nameKey="tipo_actividad" innerRadius={58} outerRadius={92}>
-                  {(data?.outreach_types ?? []).map((entry, index) => (
-                    <Cell key={entry.tipo_actividad} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="pie-chart-figure">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data?.outreach_types ?? []} dataKey="total" nameKey="tipo_actividad" innerRadius={58} outerRadius={92}>
+                    {(data?.outreach_types ?? []).map((entry, index) => (
+                      <Cell key={entry.tipo_actividad} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
             <ul className="legend-list">
               {(data?.outreach_types ?? []).map((entry, index) => (
                 <li key={entry.tipo_actividad}>
@@ -109,24 +112,7 @@ export function EngagementPage() {
           </div>
         </article>
 
-        <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Tipo de impacto</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.outreach_impacts ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="tipo_impacto" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#3a7d6f" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </article>
-
-        <article className="card chart-card">
+        <article className="card chart-card full-span">
           <div className="card-heading">
             <h2>Ambito geografico</h2>
           </div>
@@ -137,24 +123,7 @@ export function EngagementPage() {
                 <XAxis dataKey="ambito_geografico" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#8862b5" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </article>
-
-        <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Formación por ubicación</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.training_locations ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="ubicacion" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total" fill="#d8852f" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_TERTIARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -162,10 +131,10 @@ export function EngagementPage() {
       </div>
 
       <DataTable
-        title="Detalle de actividades de divulgación"
+        title="Detalle de actividades de divulgacion"
         rows={data?.outreach_rows ?? []}
         columns={[
-          { key: "title", label: "Título", render: (row) => row.titulo_actividad },
+          { key: "title", label: "Titulo", render: (row) => row.titulo_actividad },
           { key: "date", label: "Fecha", render: (row) => formatDate(row.fecha_celebracion) },
           { key: "type", label: "Tipo", render: (row) => row.tipo_actividad },
           { key: "impact", label: "Impacto", render: (row) => formatText(row.tipo_impacto) },
@@ -175,15 +144,15 @@ export function EngagementPage() {
       />
 
       <DataTable
-        title="Detalle de actividades de formación"
+        title="Detalle de actividades de formacion"
         rows={data?.training_rows ?? []}
         columns={[
-          { key: "title", label: "Título", render: (row) => row.titulo },
+          { key: "title", label: "Titulo", render: (row) => row.titulo },
           { key: "type", label: "Tipo", render: (row) => row.tipo_formacion },
           { key: "start", label: "Inicio", render: (row) => formatDate(row.fecha_inicio) },
           { key: "end", label: "Fin", render: (row) => formatDate(row.fecha_fin) },
           { key: "host", label: "Entidad", render: (row) => formatText(row.entidad_acogedora) },
-          { key: "location", label: "Ubicación", render: (row) => formatText(row.ubicacion) },
+          { key: "location", label: "Ubicacion", render: (row) => formatText(row.ubicacion) },
         ]}
       />
     </section>

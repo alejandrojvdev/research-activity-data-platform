@@ -16,14 +16,15 @@ import { DataTable } from "../components/DataTable";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import {
-  type Publication,
-  type PublicationsSummary,
   deletePublication,
   fetchPublicationsSummary,
+  type Publication,
+  type PublicationsSummary,
 } from "../api/client";
+import { CHART_PALETTE, CHART_PRIMARY, CHART_SECONDARY, CHART_TERTIARY } from "../utils/chartTheme";
 import { formatText } from "../utils/formatters";
 
-const PIE_COLORS = ["#b13c2e", "#d8852f", "#214f87", "#3a7d6f", "#8862b5", "#bc4c7b"];
+const PIE_COLORS = CHART_PALETTE;
 
 type PublicationsPageProps = {
   refreshToken?: number;
@@ -63,7 +64,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
   }, [refreshToken]);
 
   async function handleDelete(row: Publication) {
-    const confirmed = window.confirm(`Se eliminará la publicación "${row.titulo_publicacion}". ¿Deseas continuar?`);
+    const confirmed = window.confirm(`Se eliminara la publicacion "${row.titulo_publicacion}". Deseas continuar?`);
     if (!confirmed) {
       return;
     }
@@ -76,7 +77,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
       setSelectedPublicationId(null);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo eliminar la publicación");
+      setError(err instanceof Error ? err.message : "No se pudo eliminar la publicacion");
     } finally {
       setDeletingId(null);
     }
@@ -95,38 +96,38 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
       <div className="page-heading">
         <div>
           <p className="eyebrow">Publicaciones</p>
-          <h2>Producción científica y trazabilidad editorial</h2>
+          <h2>Produccion cientifica, tipologia y colaboracion</h2>
         </div>
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
 
       <MetricCards
         items={[
-          { label: "Total", value: metrics?.total_publications },
-          { label: "Con DOI", value: metrics?.with_doi },
-          { label: "Con ISBN", value: metrics?.with_isbn },
-          { label: "Con editorial", value: metrics?.with_editorial },
-          { label: "Tipos distintos", value: metrics?.publication_types },
-          { label: "Último año", value: metrics?.latest_year },
+          { label: "Publicaciones", value: metrics?.total_publications },
+          { label: "Tipos", value: metrics?.publication_types },
+          { label: "Autores implicados", value: metrics?.unique_authors },
+          { label: "Con coautoria", value: metrics?.collaborative_publications },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Distribución por tipo</h2>
+            <h2>Distribucion por tipo</h2>
           </div>
           <div className="chart-area pie-layout">
-            <ResponsiveContainer width="55%" height={280}>
-              <PieChart>
-                <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_publicacion" innerRadius={58} outerRadius={92}>
-                  {(data?.type_stats ?? []).map((entry, index) => (
-                    <Cell key={entry.tipo_publicacion} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="pie-chart-figure">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_publicacion" innerRadius={58} outerRadius={92}>
+                    {(data?.type_stats ?? []).map((entry, index) => (
+                      <Cell key={entry.tipo_publicacion} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
             <ul className="legend-list">
               {(data?.type_stats ?? []).map((entry, index) => (
                 <li key={entry.tipo_publicacion}>
@@ -141,7 +142,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Evolución anual del número de publicaciones</h2>
+            <h2>Publicaciones por ano</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -150,7 +151,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
                 <XAxis dataKey="yearLabel" interval="preserveStartEnd" tickMargin={8} minTickGap={12} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -158,13 +159,13 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Autores más frecuentes</h2>
+            <h2>Autores mas frecuentes</h2>
           </div>
           <HorizontalBarChart
             data={data?.author_stats ?? []}
             labelKey="nombre"
             valueKey="total"
-            color="#b13c2e"
+            color={CHART_SECONDARY}
             labelWidth={220}
             rowHeight={38}
           />
@@ -172,9 +173,16 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Publicaciones por editorial</h2>
+            <h2>Coautorias mas frecuentes</h2>
           </div>
-          <HorizontalBarChart data={data?.editorial_stats ?? []} labelKey="editorial" valueKey="total" color="#3a7d6f" />
+          <HorizontalBarChart
+            data={data?.collaboration_stats ?? []}
+            labelKey="pair"
+            valueKey="total"
+            color={CHART_TERTIARY}
+            labelWidth={320}
+            rowHeight={40}
+          />
         </article>
       </div>
 
@@ -198,7 +206,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
         columns={[
           {
             key: "title",
-            label: "Título",
+            label: "Titulo",
             render: (row) => (
               <button
                 className={row.id === selectedPublicationId ? "row-selector active" : "row-selector"}
@@ -210,7 +218,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
             ),
           },
           { key: "type", label: "Tipo", render: (row) => row.tipo_publicacion },
-          { key: "year", label: "Año", render: (row) => row.anio ?? "-" },
+          { key: "year", label: "Ano", render: (row) => row.anio ?? "-" },
           { key: "authors", label: "Autores", render: (row) => formatText(row.autores) },
           { key: "editorial", label: "Editorial", render: (row) => formatText(row.editorial) },
           { key: "doi", label: "DOI", render: (row) => formatText(row.doi) },

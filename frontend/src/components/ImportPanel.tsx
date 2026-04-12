@@ -14,13 +14,34 @@ export function ImportPanel({ onUploadComplete }: ImportPanelProps) {
   return (
     <>
       <section className="import-panel">
-        <div className="import-panel-actions">
-          <button className="import-manual-button" type="button" onClick={() => setManualModalOpen(true)}>
-            Importar por formulario
-          </button>
+        <div className="import-panel-intro">
+          <div>
+            <p className="eyebrow">Carga de datos</p>
+            <h3>Elige el modo de importacion</h3>
+          </div>
         </div>
 
-        <UploadDropzone onUploadComplete={onUploadComplete} />
+        <div className="import-option-grid">
+          <article className="import-option-card">
+            <div className="import-option-copy">
+              <p className="import-option-kicker">Formulario manual</p>
+              <h4>Introducir un registro</h4>
+            </div>
+
+            <button className="secondary-button import-manual-button" type="button" onClick={() => setManualModalOpen(true)}>
+              Abrir formulario manual
+            </button>
+          </article>
+
+          <article className="import-option-card import-option-card-emphasis">
+            <div className="import-option-copy">
+              <p className="import-option-kicker">Plantilla Excel</p>
+              <h4>Importar desde fichero</h4>
+            </div>
+
+            <UploadDropzone onUploadComplete={onUploadComplete} />
+          </article>
+        </div>
       </section>
 
       {manualModalOpen ? (

@@ -16,9 +16,10 @@ import { fetchThesesSummary, type ThesesSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
-import { formatDate, formatText, truncate } from "../utils/formatters";
+import { CHART_PALETTE, CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { formatDate, truncate } from "../utils/formatters";
 
-const PIE_COLORS = ["#214f87", "#3a7d6f", "#d8852f", "#b13c2e"];
+const PIE_COLORS = CHART_PALETTE;
 
 export function ThesesPage() {
   const [data, setData] = useState<ThesesSummary | null>(null);
@@ -26,6 +27,7 @@ export function ThesesPage() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       try {
         const summary = await fetchThesesSummary();
@@ -35,10 +37,11 @@ export function ThesesPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de TFEs");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de TFEs");
         }
       }
     }
+
     void load();
     return () => {
       cancelled = true;
@@ -50,7 +53,7 @@ export function ThesesPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">TFEs</p>
-          <h2>Tesis y proyectos finales con foco en dirección y cronología</h2>
+          <h2>Tesis y proyectos finales con foco en direccion y cronologia</h2>
         </div>
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
@@ -59,28 +62,28 @@ export function ThesesPage() {
         items={[
           { label: "Trabajos", value: data?.metrics.total_theses },
           { label: "Tipos", value: data?.metrics.thesis_types },
-          { label: "Con tutor", value: data?.metrics.with_tutor },
-          { label: "Primera defensa", value: formatDate(data?.metrics.first_defense) },
-          { label: "Última defensa", value: formatDate(data?.metrics.latest_defense) },
+          { label: "Direcciones", value: data?.metrics.directors },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Distribución por tipo</h2>
+            <h2>Distribucion por tipo</h2>
           </div>
           <div className="chart-area pie-layout">
-            <ResponsiveContainer width="55%" height={280}>
-              <PieChart>
-                <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_proyecto" innerRadius={58} outerRadius={92}>
-                  {(data?.type_stats ?? []).map((entry, index) => (
-                    <Cell key={entry.tipo_proyecto} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="pie-chart-figure">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_proyecto" innerRadius={58} outerRadius={92}>
+                    {(data?.type_stats ?? []).map((entry, index) => (
+                      <Cell key={entry.tipo_proyecto} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
             <ul className="legend-list">
               {(data?.type_stats ?? []).map((entry, index) => (
                 <li key={entry.tipo_proyecto}>
@@ -95,7 +98,7 @@ export function ThesesPage() {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Defensas por año</h2>
+            <h2>Defensas por ano</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -104,7 +107,7 @@ export function ThesesPage() {
                 <XAxis dataKey="year" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -112,13 +115,13 @@ export function ThesesPage() {
 
         <article className="card chart-card full-span">
           <div className="card-heading">
-            <h2>Direcciones más frecuentes</h2>
+            <h2>Direcciones mas frecuentes</h2>
           </div>
           <HorizontalBarChart
             data={data?.director_stats ?? []}
             labelKey="director"
             valueKey="total"
-            color="#3a7d6f"
+            color={CHART_TERTIARY}
             labelWidth={240}
           />
         </article>
@@ -128,11 +131,11 @@ export function ThesesPage() {
         title="Detalle de TFEs"
         rows={data?.rows ?? []}
         columns={[
-          { key: "title", label: "Título", render: (row) => row.titulo },
+          { key: "title", label: "Titulo", render: (row) => row.titulo },
           { key: "author", label: "Autor", render: (row) => row.autor },
           { key: "type", label: "Tipo", render: (row) => row.tipo_proyecto },
           { key: "defense", label: "Defensa", render: (row) => formatDate(row.fecha_defensa) },
-          { key: "director", label: "Director", render: (row) => formatText(row.director) },
+          { key: "director", label: "Director", render: (row) => row.director || "-" },
           { key: "desc", label: "Enlace / info", render: (row) => truncate(row.descripcion, 110) },
         ]}
       />

@@ -13,6 +13,7 @@ import { fetchProjectsSummary, type ProjectsSummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
+import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { formatDate, formatText } from "../utils/formatters";
 
 export function ProjectsPage() {
@@ -21,6 +22,7 @@ export function ProjectsPage() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       try {
         const summary = await fetchProjectsSummary();
@@ -30,10 +32,11 @@ export function ProjectsPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de proyectos");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de proyectos");
         }
       }
     }
+
     void load();
     return () => {
       cancelled = true;
@@ -45,7 +48,7 @@ export function ProjectsPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">Proyectos</p>
-          <h2>Cartera vigente y trazabilidad de financiación</h2>
+          <h2>Cartera, actividad vigente y financiacion</h2>
         </div>
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
@@ -55,15 +58,13 @@ export function ProjectsPage() {
           { label: "Total proyectos", value: data?.metrics.total_projects },
           { label: "Activos hoy", value: data?.metrics.active_projects },
           { label: "Financiadores", value: data?.metrics.funders },
-          { label: "Primer inicio", value: formatDate(data?.metrics.first_start) },
-          { label: "Último fin", value: formatDate(data?.metrics.last_end) },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Altas por año de inicio</h2>
+            <h2>Altas por ano de inicio</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -72,7 +73,7 @@ export function ProjectsPage() {
                 <XAxis dataKey="year" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -80,13 +81,13 @@ export function ProjectsPage() {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Financiadores</h2>
+            <h2>Financiadores principales</h2>
           </div>
           <HorizontalBarChart
             data={(data?.funders ?? []).slice(0, 8)}
             labelKey="entidad_financiadora"
             valueKey="total"
-            color="#d8852f"
+            color={CHART_SECONDARY}
             labelWidth={220}
           />
         </article>
@@ -96,8 +97,8 @@ export function ProjectsPage() {
         title="Detalle de proyectos"
         rows={data?.rows ?? []}
         columns={[
-          { key: "code", label: "Código", render: (row) => row.codigo },
-          { key: "title", label: "Título", render: (row) => row.titulo_proyecto },
+          { key: "code", label: "Codigo", render: (row) => row.codigo },
+          { key: "title", label: "Titulo", render: (row) => row.titulo_proyecto },
           { key: "funder", label: "Financiador", render: (row) => formatText(row.entidad_financiadora) },
           { key: "start", label: "Inicio", render: (row) => formatDate(row.fecha_inicio) },
           { key: "end", label: "Fin", render: (row) => formatDate(row.fecha_fin) },

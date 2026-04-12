@@ -19,7 +19,7 @@ const TABS = [
   "Proyectos",
   "Patentes y marcas",
   "Informes",
-  "Divulgación y formación",
+  "Divulgacion y formacion",
   "Premios",
   "TFEs",
 ] as const;
@@ -37,6 +37,12 @@ function getCurrentView(): AppView {
 function redirectToDashboard() {
   const dashboardUrl = new URL("index.html#dashboard", window.location.href);
   window.location.assign(dashboardUrl.toString());
+}
+
+function redirectToLogin() {
+  const loginUrl = new URL("index.html", window.location.href);
+  loginUrl.hash = "";
+  window.location.assign(loginUrl.toString());
 }
 
 function LoginScreen() {
@@ -59,7 +65,7 @@ function LoginScreen() {
 
           <div className="login-brand-copy">
             <p className="login-brand-kicker">Universidad Carlos III de Madrid</p>
-            <h1>Plataforma de Visualización de Datos HULAT</h1>
+            <h1>Plataforma de Visualizacion de Datos HULAT</h1>
           </div>
 
           <div className="login-brand-bottom">
@@ -75,7 +81,7 @@ function LoginScreen() {
           <div className="login-form-card">
             <div className="login-form-heading">
               <p className="eyebrow login-eyebrow">Acceso</p>
-              <h2>Acceso Personal de Investigación</h2>
+              <h2>Acceso Personal de Investigacion</h2>
             </div>
 
             <form className="login-form" onSubmit={handleSubmit}>
@@ -91,13 +97,13 @@ function LoginScreen() {
               </label>
 
               <label className="login-field">
-                <span>{"Contrase\u00f1a"}</span>
+                <span>Contrasena</span>
                 <input
                   className="login-input"
                   type="password"
                   name="password"
                   autoComplete="off"
-                  placeholder={"Introduce tu contrase\u00f1a"}
+                  placeholder="Introduce tu contrasena"
                 />
               </label>
 
@@ -119,55 +125,103 @@ function DashboardScreen() {
   const [showImportPanel, setShowImportPanel] = useState(false);
   const [dashboardRefreshToken, setDashboardRefreshToken] = useState(0);
 
+  useEffect(() => {
+    if (!showImportPanel) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setShowImportPanel(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showImportPanel]);
+
   return (
-    <div className="app-shell">
-      <header className="hero">
-        <div className="hero-logo-panel">
-          <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" className="hero-logo-image" />
+    <div className="app-shell dashboard-shell">
+      <header className="topbar">
+        <div className="topbar-brand">
+          <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" className="topbar-logo" />
+          <div className="topbar-brand-copy">
+            <strong>HULAT</strong>
+            <span>Plataforma de visualizacion de datos</span>
+          </div>
         </div>
 
-        <div className="hero-copy">
-          <p className="eyebrow">Human Language and Accessibility Technologies Group</p>
-          <h1>Plataforma de Visualización de Datos HULAT</h1>
-        </div>
+        <nav className="topbar-nav" aria-label="Secciones de datos">
+          {TABS.map((tab) => (
+            <button
+              key={tab}
+              className={tab === activeTab ? "topbar-link active" : "topbar-link"}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+            >
+              {tab}
+            </button>
+          ))}
+        </nav>
 
-        <div className="hero-actions">
+        <div className="topbar-actions">
+          <button className="topbar-logout-button" type="button" onClick={redirectToLogin}>
+            Cerrar sesion
+          </button>
+
           <button
-            className={showImportPanel ? "import-toggle active" : "import-toggle"}
+            className={showImportPanel ? "topbar-import-button active" : "topbar-import-button"}
             type="button"
-            onClick={() => setShowImportPanel((value) => !value)}
+            onClick={() => setShowImportPanel(true)}
           >
             Importar datos
           </button>
-          {showImportPanel ? (
-            <ImportPanel onUploadComplete={() => setDashboardRefreshToken((current) => current + 1)} />
-          ) : null}
         </div>
       </header>
 
-      <nav className="tabs-nav" aria-label="Secciones de datos">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            className={tab === activeTab ? "tab-link active" : "tab-link"}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab}
-          </button>
-        ))}
-      </nav>
-
-      <main className="content-panel">
-        {activeTab === "Publicaciones" ? <PublicationsPage key={`publications-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} /> : null}
-        {activeTab === "Autores" ? <AuthorsPage key={`authors-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} /> : null}
-        {activeTab === "Proyectos" ? <ProjectsPage key={`projects-${dashboardRefreshToken}`} /> : null}
-        {activeTab === "Patentes y marcas" ? <PropertyPage key={`property-${dashboardRefreshToken}`} /> : null}
-        {activeTab === "Informes" ? <ReportsPage key={`reports-${dashboardRefreshToken}`} /> : null}
-        {activeTab === "Divulgación y formación" ? <EngagementPage key={`engagement-${dashboardRefreshToken}`} /> : null}
-        {activeTab === "Premios" ? <AwardsPage key={`awards-${dashboardRefreshToken}`} /> : null}
-        {activeTab === "TFEs" ? <ThesesPage key={`theses-${dashboardRefreshToken}`} /> : null}
+      <main className="dashboard-content">
+        <div className="dashboard-surface">
+          {activeTab === "Publicaciones" ? (
+            <PublicationsPage key={`publications-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} />
+          ) : null}
+          {activeTab === "Autores" ? (
+            <AuthorsPage key={`authors-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} />
+          ) : null}
+          {activeTab === "Proyectos" ? <ProjectsPage key={`projects-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "Patentes y marcas" ? <PropertyPage key={`property-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "Informes" ? <ReportsPage key={`reports-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "Divulgacion y formacion" ? <EngagementPage key={`engagement-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "Premios" ? <AwardsPage key={`awards-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "TFEs" ? <ThesesPage key={`theses-${dashboardRefreshToken}`} /> : null}
+        </div>
       </main>
+
+      {showImportPanel ? (
+        <div className="dashboard-modal-backdrop" role="presentation" onClick={() => setShowImportPanel(false)}>
+          <section
+            className="dashboard-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dashboard-import-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="dashboard-modal-header">
+              <div>
+                <p className="eyebrow">Importacion</p>
+                <h2 id="dashboard-import-title">Importar datos a la plataforma</h2>
+              </div>
+
+              <button className="dialog-close" type="button" onClick={() => setShowImportPanel(false)}>
+                Cerrar
+              </button>
+            </div>
+
+            <ImportPanel onUploadComplete={() => setDashboardRefreshToken((current) => current + 1)} />
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

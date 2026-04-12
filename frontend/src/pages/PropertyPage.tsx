@@ -15,9 +15,10 @@ import {
 import { fetchPropertySummary, type PropertySummary } from "../api/client";
 import { DataTable } from "../components/DataTable";
 import { MetricCards } from "../components/MetricCards";
+import { CHART_PALETTE, CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
 import { formatDate, formatText, truncate } from "../utils/formatters";
 
-const PIE_COLORS = ["#214f87", "#3a7d6f", "#d8852f", "#b13c2e"];
+const PIE_COLORS = CHART_PALETTE;
 
 export function PropertyPage() {
   const [data, setData] = useState<PropertySummary | null>(null);
@@ -25,6 +26,7 @@ export function PropertyPage() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function load() {
       try {
         const summary = await fetchPropertySummary();
@@ -34,18 +36,16 @@ export function PropertyPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de propiedad intelectual");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de propiedad intelectual");
         }
       }
     }
+
     void load();
     return () => {
       cancelled = true;
     };
   }, []);
-
-  const patentRows = data?.patent_rows ?? [];
-  const trademarkRows = data?.trademark_rows ?? [];
 
   return (
     <section className="dashboard-page">
@@ -62,28 +62,27 @@ export function PropertyPage() {
           { label: "Registros totales", value: data?.metrics.total_records },
           { label: "Patentes y software", value: data?.metrics.patents_and_software },
           { label: "Marcas", value: data?.metrics.trademarks },
-          { label: "Con nº registro", value: data?.metrics.with_registration_number },
-          { label: "Con nº solicitud", value: data?.metrics.with_application_number },
-          { label: "Países", value: data?.metrics.countries },
         ]}
       />
 
       <div className="dashboard-grid">
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Distribución por tipo</h2>
+            <h2>Distribucion por tipo</h2>
           </div>
           <div className="chart-area pie-layout">
-            <ResponsiveContainer width="55%" height={280}>
-              <PieChart>
-                <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo" innerRadius={58} outerRadius={92}>
-                  {(data?.type_stats ?? []).map((entry, index) => (
-                    <Cell key={entry.tipo} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="pie-chart-figure">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo" innerRadius={58} outerRadius={92}>
+                    {(data?.type_stats ?? []).map((entry, index) => (
+                      <Cell key={entry.tipo} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
             <ul className="legend-list">
               {(data?.type_stats ?? []).map((entry, index) => (
                 <li key={entry.tipo}>
@@ -98,7 +97,7 @@ export function PropertyPage() {
 
         <article className="card chart-card">
           <div className="card-heading">
-            <h2>Concesiones por año</h2>
+            <h2>Concesiones por ano</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={300}>
@@ -107,7 +106,7 @@ export function PropertyPage() {
                 <XAxis dataKey="year" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#214f87" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -115,7 +114,7 @@ export function PropertyPage() {
 
         <article className="card chart-card full-span">
           <div className="card-heading">
-            <h2>País de registro</h2>
+            <h2>Pais de registro</h2>
           </div>
           <div className="chart-area">
             <ResponsiveContainer width="100%" height={260}>
@@ -124,7 +123,7 @@ export function PropertyPage() {
                 <XAxis dataKey="pais" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="total" fill="#3a7d6f" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="total" fill={CHART_TERTIARY} radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -133,24 +132,24 @@ export function PropertyPage() {
 
       <DataTable
         title="Patentes y registros de software"
-        rows={patentRows}
+        rows={data?.patent_rows ?? []}
         columns={[
           { key: "name", label: "Nombre", render: (row) => row.nombre },
           { key: "type", label: "Tipo", render: (row) => row.tipo },
-          { key: "country", label: "País", render: (row) => formatText(row.pais) },
-          { key: "grant", label: "Concesión", render: (row) => formatDate(row.fecha_concesion) },
+          { key: "country", label: "Pais", render: (row) => formatText(row.pais) },
+          { key: "grant", label: "Concesion", render: (row) => formatDate(row.fecha_concesion) },
           { key: "application_date", label: "Solicitud", render: (row) => formatDate(row.fecha_solicitud) },
           { key: "registry", label: "Registro", render: (row) => formatText(row.num_registro) },
-          { key: "request", label: "Nº solicitud", render: (row) => formatText(row.num_solicitud) },
+          { key: "request", label: "N solicitud", render: (row) => formatText(row.num_solicitud) },
           { key: "holders", label: "Titulares", render: (row) => truncate(row.entidades_titulares, 90) },
-          { key: "companies", label: "Empresas explotadoras", render: (row) => truncate(row.empresas_explotadoras, 90) },
-          { key: "desc", label: "Descripción", render: (row) => truncate(row.descripcion, 110) },
+          { key: "companies", label: "Empresas", render: (row) => truncate(row.empresas_explotadoras, 90) },
+          { key: "desc", label: "Descripcion", render: (row) => truncate(row.descripcion, 110) },
         ]}
       />
 
       <DataTable
         title="Registros de marca"
-        rows={trademarkRows}
+        rows={data?.trademark_rows ?? []}
         columns={[
           { key: "name", label: "Nombre", render: (row) => row.nombre },
           { key: "type", label: "Tipo", render: (row) => row.tipo },

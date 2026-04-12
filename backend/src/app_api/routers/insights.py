@@ -101,12 +101,16 @@ def publications_summary(
             """
             SELECT
               COUNT(*)::INTEGER AS total_publications,
-              COUNT(*) FILTER (WHERE doi IS NOT NULL)::INTEGER AS with_doi,
-              COUNT(*) FILTER (WHERE isbn IS NOT NULL)::INTEGER AS with_isbn,
-              COUNT(*) FILTER (WHERE editorial_id IS NOT NULL)::INTEGER AS with_editorial,
               COUNT(DISTINCT tipo_publicacion)::INTEGER AS publication_types,
-              MAX(anio)::INTEGER AS latest_year
-            FROM core.publicacion
+              COUNT(DISTINCT pp.id_personal)::INTEGER AS unique_authors,
+              COUNT(DISTINCT CASE WHEN author_counts.total_authors > 1 THEN p.id END)::INTEGER AS collaborative_publications
+            FROM core.publicacion p
+            LEFT JOIN (
+              SELECT id_publicacion, COUNT(DISTINCT id_personal)::INTEGER AS total_authors
+              FROM core.personal_publicacion
+              GROUP BY id_publicacion
+            ) author_counts ON author_counts.id_publicacion = p.id
+            LEFT JOIN core.personal_publicacion pp ON pp.id_publicacion = p.id
             """
         ).fetchone()
     )
@@ -143,15 +147,21 @@ def publications_summary(
             """
         )
     )
-    editorial_stats = _rows(
+    collaboration_stats = _rows(
         conn.execute(
             """
-            SELECT COALESCE(e.nombre, 'Sin editorial') AS editorial, COUNT(*)::INTEGER AS total
-            FROM core.publicacion p
-            LEFT JOIN core.editorial e ON e.id = p.editorial_id
-            GROUP BY COALESCE(e.nombre, 'Sin editorial')
-            ORDER BY total DESC, editorial ASC
-            LIMIT 12
+            SELECT
+              CONCAT(pi_left.nombre, ' / ', pi_right.nombre) AS pair,
+              COUNT(*)::INTEGER AS total
+            FROM core.personal_publicacion pp_left
+            JOIN core.personal_publicacion pp_right
+              ON pp_right.id_publicacion = pp_left.id_publicacion
+             AND pp_right.id_personal > pp_left.id_personal
+            JOIN core.personal_investigacion pi_left ON pi_left.id = pp_left.id_personal
+            JOIN core.personal_investigacion pi_right ON pi_right.id = pp_right.id_personal
+            GROUP BY pair
+            ORDER BY total DESC, pair ASC
+            LIMIT 10
             """
         )
     )
@@ -180,7 +190,7 @@ def publications_summary(
         "type_stats": type_stats,
         "year_stats": year_stats,
         "author_stats": author_stats,
-        "editorial_stats": editorial_stats,
+        "collaboration_stats": collaboration_stats,
         "rows": rows,
     }
 
@@ -700,9 +710,7 @@ def theses_summary(
             SELECT
               COUNT(*)::INTEGER AS total_theses,
               COUNT(DISTINCT tipo_proyecto)::INTEGER AS thesis_types,
-              COUNT(*) FILTER (WHERE tutor IS NOT NULL)::INTEGER AS with_tutor,
-              MIN(fecha_defensa) AS first_defense,
-              MAX(fecha_defensa) AS latest_defense
+              (COUNT(DISTINCT director) FILTER (WHERE director IS NOT NULL))::INTEGER AS directors
             FROM core.proyecto_fin_estudios
             """
         ).fetchone()
