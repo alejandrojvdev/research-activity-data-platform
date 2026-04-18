@@ -1,243 +1,658 @@
-# Plataforma de Gestión y Análisis de Datos Científicos
+# Plataforma de Gestion y Analisis de Datos Cientificos
 
-## 🎯 Objetivo del Proyecto
+## Resumen
 
-Este proyecto forma parte del **Trabajo Fin de Grado en Ingeniería Informática** de la Universidad Carlos III de Madrid.
+Este repositorio implementa una plataforma web para:
 
-Su objetivo es **diseñar, implementar y desplegar una plataforma web inteligente** para la **gestión, almacenamiento, visualización y análisis de datos científicos estructurados** generados por grupos de investigación.
+- importar datos cientificos desde Excel o formularios manuales,
+- validarlos y transformarlos con un pipeline ETL,
+- almacenarlos en PostgreSQL con un modelo `stg` + `core`,
+- exponerlos mediante una API FastAPI,
+- visualizarlos en un dashboard React,
+- y consultarlos con un asistente IA hibrido basado en `Text-to-SQL` + `RAG`.
 
-En una primera fase, el proyecto se centra en el **desarrollo de un sistema ETL (Extract, Transform, Load)** robusto que permita:
-
-- **Extract (Extracción)**: Importar datos desde hojas de cálculo (Excel) con validaciones básicas.
-- **Load STG (Carga en Staging)**: Almacenar los datos crudos en un esquema de staging (`stg`) en PostgreSQL, manteniendo la estructura original del archivo.
-- **Transform (Transformación)**: Aplicar validaciones, normalizaciones y limpiezas de datos según reglas de negocio definidas.
-- **Load CORE (Carga en Producción)**: Insertar los datos transformados en un esquema core (`core`) basado en un diagrama Entidad-Relación (E/R) definido previamente.
-- **Auditoría y Trazabilidad**: Mantener registro de todas las operaciones realizadas para garantizar la consistencia y recuperabilidad de los datos.
+El proyecto forma parte de un TFG de Ingenieria Informatica orientado a la gestion de datos de investigacion para el grupo HULAT / UC3M.
 
 ---
 
-## 📋 Composición del Proyecto
+## Tabla de contenidos
 
+- [1. Objetivo del proyecto](#1-objetivo-del-proyecto)
+- [2. Capacidades principales](#2-capacidades-principales)
+- [3. Arquitectura seguida](#3-arquitectura-seguida)
+- [4. Vista general del sistema](#4-vista-general-del-sistema)
+- [5. Componentes y responsabilidades](#5-componentes-y-responsabilidades)
+- [6. Modelo de datos](#6-modelo-de-datos)
+- [7. Flujos principales](#7-flujos-principales)
+- [8. Estructura del repositorio](#8-estructura-del-repositorio)
+- [9. Backend y ETL](#9-backend-y-etl)
+- [10. Frontend](#10-frontend)
+- [11. API expuesta](#11-api-expuesta)
+- [12. Asistente IA hibrido](#12-asistente-ia-hibrido)
+- [13. Configuracion](#13-configuracion)
+- [14. Despliegue local sin Docker](#14-despliegue-local-sin-docker)
+- [15. Despliegue con Docker](#15-despliegue-con-docker)
+- [16. Operaciones utiles](#16-operaciones-utiles)
+- [17. Verificacion de base de datos](#17-verificacion-de-base-de-datos)
+- [18. Testing](#18-testing)
+- [19. Decisiones y limites actuales](#19-decisiones-y-limites-actuales)
+
+---
+
+## 1. Objetivo del proyecto
+
+El objetivo de la plataforma es centralizar la gestion y explotacion de datos cientificos estructurados de un grupo de investigacion.
+
+El sistema esta pensado para cubrir tres necesidades a la vez:
+
+1. ingestion y saneamiento de datos,
+2. consulta analitica sobre datos normalizados,
+3. acceso visual y conversacional para usuarios no tecnicos.
+
+La idea central del proyecto es separar claramente:
+
+- el dato crudo importado,
+- el dato validado y normalizado,
+- la capa de consulta,
+- y la capa de presentacion.
+
+---
+
+## 2. Capacidades principales
+
+### Importacion y calidad del dato
+
+- Carga de ficheros Excel con varias hojas de dominio.
+- Carga manual mediante formularios web.
+- Registro de auditoria de cada carga en `stg.load_audit`.
+- Validaciones por hoja antes de insertar en `core`.
+- Normalizacion de nombres de personal investigador.
+- Deteccion y revision manual de posibles duplicados de autores.
+
+### Persistencia y consulta
+
+- Esquema `stg` para staging flexible.
+- Esquema `core` normalizado para explotacion.
+- Consultas agregadas para dashboard por dominio.
+- Eliminacion de publicaciones desde la interfaz.
+
+### Analitica y asistencia
+
+- Dashboard por pestanas: publicaciones, autores, proyectos, patentes y marcas, informes, divulgacion y formacion, premios y TFEs.
+- Asistente IA integrado en el frontend.
+- Modo SQL para preguntas agregadas y cuantitativas.
+- Modo RAG para preguntas semanticas o descriptivas.
+- Modo hibrido para combinar resultados SQL y contexto textual.
+
+---
+
+## 3. Arquitectura seguida
+
+El proyecto sigue una **arquitectura en capas dentro de un monolito modular**.
+
+### Patron principal
+
+- **Presentacion**: React + Vite.
+- **API / aplicacion**: FastAPI.
+- **Dominio y logica de negocio**: modulos Python del ETL y servicios del asistente.
+- **Persistencia**: PostgreSQL y ChromaDB persistente en disco.
+
+### Caracteristicas arquitectonicas
+
+- **Modular monolith**: todo vive en un unico repositorio y se despliega como un conjunto pequeno de servicios, pero la logica esta separada en modulos bien definidos.
+- **Pipeline ETL clasico**: `Extract -> Load STG -> Validate/Transform -> Load CORE`.
+- **Backend-for-frontend**: la API expone exactamente los agregados que consume el dashboard.
+- **Hybrid AI architecture**: el asistente no responde solo con RAG ni solo con SQL; decide dinamicamente el modo segun la pregunta.
+
+### Lo importante para entender el sistema
+
+- `stg` no es el modelo final: es una capa flexible para guardar la estructura importada casi tal cual.
+- `core` si es el modelo final de consulta.
+- la API no reimplementa toda la logica: reutiliza el ETL y consulta directamente `core`.
+- el frontend es deliberadamente fino: consume endpoints ya preparados.
+- el asistente IA se apoya en el modelo `core`, no en tablas arbitrarias.
+
+---
+
+## 4. Vista general del sistema
+
+```mermaid
+flowchart LR
+    U[Usuario] --> F[Frontend React/Vite]
+    F -->|HTTP /api| A[FastAPI]
+    A -->|consultas e inserciones| P[(PostgreSQL)]
+    A -->|reindex/chat| O[OpenAI API]
+    A -->|embeddings y documentos| C[(Indice Chroma persistente)]
+    E[Excel / Formulario manual] --> A
+    A -->|ETL| P
 ```
+
+### Vista de despliegue
+
+```mermaid
+flowchart TB
+    subgraph Docker Compose
+        DB[db\nPostgreSQL]
+        API[api\nFastAPI + ETL]
+        FE[frontend\nNginx + build React]
+    end
+
+    Browser[Navegador] --> FE
+    FE -->|proxy /api y /health| API
+    API --> DB
+    API --> AI[OpenAI API]
+    API --> IDX[data/ai_index]
+```
+
+---
+
+## 5. Componentes y responsabilidades
+
+### 5.1 Base de datos
+
+- **PostgreSQL** es la base transaccional principal.
+- Tiene dos esquemas de interes:
+  - `stg`: staging y auditoria.
+  - `core`: modelo normalizado consumido por la API y el asistente.
+
+### 5.2 ETL
+
+El ETL vive en `backend/src/etl` y es el nucleo de negocio del proyecto.
+
+- `extract/excel_reader.py`: carga hojas conocidas del Excel a `DataFrame`.
+- `load_stg/writer.py`: crea tablas staging dinamicamente e inserta datos crudos.
+- `transform/validators.py`: aplica reglas por hoja y marca incidencias.
+- `load_core/loader.py`: normaliza, deduplica, busca existentes e inserta en `core`.
+- `shared/audit.py`: registra el ciclo de carga.
+- `import_schema.py`: describe formularios manuales equivalentes a las hojas Excel.
+
+### 5.3 API
+
+La API vive en `backend/src/app_api`.
+
+- `main.py`: crea la app FastAPI, registra routers, CORS y bootstrap.
+- `db.py`: abre conexiones y crea indices auxiliares al arrancar.
+- `routers/`: expone endpoints de salud, dashboard, autores, uploads y asistente.
+- `services/assistant/`: encapsula la logica del asistente IA.
+
+### 5.4 Frontend
+
+El frontend vive en `frontend/src`.
+
+- `App.tsx`: define pantalla de login simple, dashboard por pestanas, panel de importacion y drawer del asistente.
+- `api/client.ts`: cliente HTTP y contratos TypeScript.
+- `pages/*.tsx`: una pagina por dominio.
+- `components/*.tsx`: tablas, metricas, graficos, importacion y chat.
+
+### 5.5 Infraestructura
+
+- `docker-compose.yml`: despliegue completo.
+- `backend/Dockerfile`: empaqueta API + ETL.
+- `frontend/Dockerfile`: compila React y lo sirve con Nginx.
+- `infra/nginx/default.conf`: proxy hacia la API y SPA fallback.
+- `scripts/*.ps1`: automatizacion de arranque y reinicio de demo.
+
+---
+
+## 6. Modelo de datos
+
+### 6.1 Esquema `stg`
+
+`stg` actua como una capa de aterrizaje.
+
+Caracteristicas:
+
+- las tablas se crean dinamicamente a partir del nombre de la hoja,
+- las columnas se normalizan para encajar en PostgreSQL,
+- se conservan metadatos de origen:
+  - `carga_timestamp`
+  - `origen_archivo`
+  - `origen_hoja`
+  - `load_audit_id`
+
+Tabla clave:
+
+- `stg.load_audit`: auditoria de las cargas, estado, hash y mensaje final.
+
+### 6.2 Esquema `core`
+
+`core` es el esquema normalizado y estable.
+
+Dominios principales:
+
+- `personal_investigacion`
+- `publicacion`
+- `editorial`
+- `proyecto`
+- `informe`
+- `propiedad_intelectual_software`
+- `registro_marca`
+- `premio`
+- `proyecto_fin_estudios`
+- `actividad_divulgacion`
+- `actividad_formacion`
+
+Tablas puente:
+
+- `personal_publicacion`
+- `personal_proyecto`
+- `personal_informe`
+- `personal_propiedad`
+- `personal_premio`
+
+Tablas de calidad del dato:
+
+- `personal_alias`
+- `personal_duplicate_candidate`
+
+### 6.3 Idea conceptual del modelo
+
+```mermaid
+erDiagram
+    PERSONAL_INVESTIGACION ||--o{ PERSONAL_PUBLICACION : participa
+    PUBLICACION ||--o{ PERSONAL_PUBLICACION : tiene
+
+    PERSONAL_INVESTIGACION ||--o{ PERSONAL_PROYECTO : participa
+    PROYECTO ||--o{ PERSONAL_PROYECTO : tiene
+
+    PERSONAL_INVESTIGACION ||--o{ PERSONAL_INFORME : participa
+    INFORME ||--o{ PERSONAL_INFORME : tiene
+
+    PERSONAL_INVESTIGACION ||--o{ PERSONAL_PROPIEDAD : participa
+    PROPIEDAD_INTELECTUAL_SOFTWARE ||--o{ PERSONAL_PROPIEDAD : tiene
+
+    PERSONAL_INVESTIGACION ||--o{ PERSONAL_PREMIO : participa
+    PREMIO ||--o{ PERSONAL_PREMIO : tiene
+```
+
+---
+
+## 7. Flujos principales
+
+### 7.1 Flujo de importacion ETL
+
+```mermaid
+sequenceDiagram
+    participant User as Usuario
+    participant FE as Frontend
+    participant API as FastAPI
+    participant ETL as Modulos ETL
+    participant DB as PostgreSQL
+    participant AI as Asistente
+
+    User->>FE: Sube Excel o envia formulario
+    FE->>API: POST /api/uploads/excel o /manual
+    API->>ETL: read_excel / build_manual_dataframe
+    ETL->>DB: register_load / register_virtual_load
+    ETL->>DB: load_staging(...)
+    ETL->>ETL: filter_valid_rows(...)
+    ETL->>DB: load_core(...)
+    ETL->>DB: update_status(...)
+    API-->>FE: resumen de carga e incidencias
+    API->>AI: reindex en background si esta activado
+```
+
+### Resumen operativo
+
+1. el backend recibe el fichero o el payload manual,
+2. registra la carga en auditoria,
+3. escribe la entrada cruda en `stg`,
+4. valida por hoja,
+5. descarta filas invalidas para `core`,
+6. inserta y relaciona entidades normalizadas,
+7. recalcula candidatos a duplicado,
+8. opcionalmente relanza el indice del asistente.
+
+### 7.2 Flujo del dashboard
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant FE as React
+    participant API as FastAPI
+    participant DB as PostgreSQL
+
+    U->>FE: Abre una pestana
+    FE->>API: GET /api/insights/...
+    API->>DB: SELECT agregados y detalle
+    DB-->>API: filas
+    API-->>FE: JSON resumido
+    FE-->>U: metricas + tablas + graficos
+```
+
+### 7.3 Flujo del asistente IA
+
+```mermaid
+flowchart TD
+    Q[Pregunta del usuario] --> M[Selector de modo]
+    M -->|sql| SQL[Generacion SQL]
+    M -->|rag| RAG[Recuperacion semantica]
+    M -->|hybrid| H[SQL + RAG]
+
+    SQL --> V[Validador SQL]
+    V --> X[Ejecucion segura sobre core]
+    RAG --> I[Consulta al indice Chroma]
+    H --> V
+    H --> I
+
+    X --> S[Sintesis final LLM]
+    I --> S
+    S --> R[Respuesta con fuentes]
+```
+
+### Regla clave del asistente
+
+El asistente no ejecuta SQL libre:
+
+- genera SQL con el LLM,
+- lo valida con `sql_validator.py`,
+- restringe tablas al esquema `core`,
+- obliga a `SELECT` o `WITH ... SELECT`,
+- bloquea instrucciones peligrosas,
+- y limita el `LIMIT` maximo.
+
+---
+
+## 8. Estructura del repositorio
+
+```text
 app/
-├── backend/                  # Código Python con el sistema ETL
-│   ├── src/etl/             # Lógica del pipeline ETL
-│   ├── src/app_api/         # API FastAPI para la interfaz web
-│   │   ├── extract/         # Lectura de archivos Excel
-│   │   ├── load_stg/        # Carga de datos al esquema staging
-│   │   ├── transform/       # Validación y transformación de datos
-│   │   ├── load_core/       # Carga al esquema de producción
-│   │   ├── shared/          # Módulos compartidos (auditoría, etc.)
-│   │   └── config.py        # Configuración centralizada
-│   ├── tests/               # Tests del proyecto
-│   └── pyproject.toml       # Definición de dependencias
-├── frontend/                 # Aplicación React/Vite para visualización y carga
-│   └── src/                  # Componentes, páginas y cliente API
-├── db/                       # Scripts SQL de inicialización
+├── backend/
+│   ├── pyproject.toml
+│   ├── Dockerfile
+│   ├── src/
+│   │   ├── app_api/
+│   │   │   ├── main.py
+│   │   │   ├── db.py
+│   │   │   ├── routers/
+│   │   │   └── services/assistant/
+│   │   └── etl/
+│   │       ├── config.py
+│   │       ├── extract/
+│   │       ├── load_stg/
+│   │       ├── transform/
+│   │       ├── load_core/
+│   │       ├── shared/
+│   │       └── import_schema.py
+│   └── tests/
+├── frontend/
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── src/
+│       ├── App.tsx
+│       ├── main.tsx
+│       ├── api/
+│       ├── components/
+│       ├── pages/
+│       └── utils/
+├── db/
 │   └── init/
-│       ├── 00_schemas.sql   # Creación de esquemas stg y core
-│       └── 01_core.sql      # Definición de tablas y relaciones
 ├── data/
-│   └── raw/                 # Directorio para archivos Excel de entrada
+│   └── ai_index/
+├── infra/
+│   └── nginx/
 ├── scripts/
-│   └── etl_run.py          # Script ejecutable del pipeline
-│   └── run_api.py          # Arranque local de la API FastAPI
-├── docker-compose.yml       # Orquestación de servicios (PostgreSQL, etc.)
-└── README.md               # Este archivo
+├── docker-compose.yml
+└── README.md
 ```
 
 ---
 
-## 🚀 Puesta en Marcha Local
+## 9. Backend y ETL
 
-### 1. Requisitos Previos
+### 9.1 Punto de entrada backend
 
-- **Docker y Docker Compose** instalados y funcionando
-- **Python 3.11+** en tu máquina local (si quieres ejecutar ETL sin Docker)
-- **psql** (cliente PostgreSQL) para consultar la base de datos
+Archivo: `backend/src/app_api/main.py`
 
-En Windows, puedes instalar PostgreSQL desde [postgresql.org](https://www.postgresql.org/download/windows/) que incluye `psql`.
+Responsabilidades:
 
-### 2. Levantar los Servicios
+- crear la aplicacion FastAPI,
+- configurar CORS para desarrollo local,
+- registrar routers,
+- crear indices auxiliares al arrancar,
+- bootstrap del servicio del asistente.
 
-Desde la raíz del proyecto (`app/`), ejecuta:
+### 9.2 Routers principales
 
-```bash
-docker compose up -d
+### `routers/health.py`
+
+- `GET /health`
+
+### `routers/uploads.py`
+
+- recibe Excel o formularios manuales,
+- reutiliza el ETL,
+- devuelve resumen de filas aceptadas, rechazadas e incidencias.
+
+### `routers/insights.py`
+
+- construye los JSON agregados consumidos por cada pagina del dashboard.
+- combina metricas, rankings, series temporales y filas detalle.
+
+### `routers/publications.py`
+
+- listado simple de publicaciones,
+- estadisticas por tipo y ano,
+- borrado de una publicacion por id.
+
+### `routers/authors.py`
+
+- listado de posibles duplicados,
+- recomputacion de candidatos,
+- merge o descarte de duplicados.
+
+### `routers/assistant.py`
+
+- chat,
+- reindexado,
+- consulta de estado del indice.
+
+### 9.3 Modulo ETL mas importante: `load_core/loader.py`
+
+Es el archivo mas complejo del proyecto y concentra gran parte de la logica de negocio:
+
+- parsing de fechas, numeros y anos,
+- normalizacion de nombres,
+- canonizacion de personas,
+- deteccion de duplicados,
+- gestion de aliases,
+- busqueda de registros existentes,
+- insercion por dominio,
+- relacion entre entidades,
+- inicializacion del esquema `core` si aun no existe.
+
+### Regla importante de negocio
+
+La carga en `core` intenta ser **idempotente a nivel semantico**:
+
+- antes de insertar, busca si el registro ya existe,
+- si existe, evita duplicarlo,
+- y en entidades con personal asociado inserta la relacion puente con `ON CONFLICT DO NOTHING`.
+
+---
+
+## 10. Frontend
+
+### 10.1 Estructura de navegacion
+
+El frontend no usa React Router. La pantalla principal se decide con el hash:
+
+- `index.html` -> login simple,
+- `index.html#dashboard` -> dashboard principal.
+
+La "autenticacion" actual es visual, no real:
+
+- el login redirige,
+- no hay backend de autenticacion ni control de sesiones.
+
+Eso es importante para entender el estado actual del proyecto.
+
+### 10.2 Pestanas principales
+
+- Publicaciones
+- Autores
+- Proyectos
+- Patentes y marcas
+- Informes
+- Divulgacion y formacion
+- Premios
+- TFEs
+
+Cada pagina:
+
+- llama a un endpoint de `api/client.ts`,
+- recibe un summary ya preparado,
+- renderiza metricas,
+- renderiza graficos con `recharts`,
+- y muestra una tabla de detalle.
+
+### 10.3 Componentes clave
+
+- `AssistantChat.tsx`: drawer del asistente, estado del chat y reindex.
+- `ImportPanel.tsx`: selector entre formulario manual y Excel.
+- `ManualUploadForm.tsx`: formulario dinamico basado en `fetchManualImportSchema()`.
+- `UploadDropzone.tsx`: subida drag and drop.
+- `UploadResultDialog.tsx`: resumen de importacion e incidencias.
+- `DataTable.tsx`: tabla generica.
+- `MetricCards.tsx`: tarjetas KPI.
+- `HorizontalBarChart.tsx`: grafico reutilizable para rankings.
+
+---
+
+## 11. API expuesta
+
+### 11.1 Salud
+
+```http
+GET /health
 ```
 
-Esto iniciará automáticamente:
-- **PostgreSQL** en `localhost:5432`
-- **Base de datos `etl_db`** con esquemas `stg` (staging) y `core` (producción)
+### 11.2 Dashboard
 
-Verifica que los contenedores estén corriendo:
-
-```bash
-docker compose ps
+```http
+GET /api/insights/publications
+GET /api/insights/people
+GET /api/insights/projects
+GET /api/insights/property
+GET /api/insights/reports
+GET /api/insights/engagement
+GET /api/insights/awards
+GET /api/insights/theses
 ```
 
-Deberías ver PostgreSQL en estado `Up`.
+### 11.3 Publicaciones
 
-### 3. Instalar Dependencias de Desarrollo (Opcional, si ejecutas localmente)
+```http
+GET /api/publications
+GET /api/publications/stats/types
+GET /api/publications/stats/years
+DELETE /api/publications/{publication_id}
+```
 
-Si planeas ejecutar el ETL desde tu máquina local sin Docker:
+### 11.4 Autores y duplicados
 
-```bash
-pip install -e backend[dev]
+```http
+GET /api/authors/duplicates
+POST /api/authors/duplicates/recompute
+POST /api/authors/duplicates/{candidate_id}/merge
+POST /api/authors/duplicates/{candidate_id}/reject
+POST /api/authors/duplicates/{candidate_id}/keep
+POST /api/authors/duplicates/{candidate_id}/discard
+```
+
+### 11.5 Uploads
+
+```http
+GET /api/uploads/manual/schema
+POST /api/uploads/excel
+POST /api/uploads/manual
+```
+
+### 11.6 Asistente
+
+```http
+GET /api/assistant/status
+POST /api/assistant/reindex
+POST /api/assistant/chat
 ```
 
 ---
 
-## 🔄 Ejecutando el ETL
+## 12. Asistente IA hibrido
 
-### Con Docker (Recomendado)
+### 12.1 Subcomponentes internos
 
-```bash
-docker compose exec db python scripts/etl_run.py --file data/raw/tu_archivo.xlsx
-```
+El asistente esta implementado en `backend/src/app_api/services/assistant`.
 
-O con todas las etapas (incluyendo transformación y carga en `core`):
+Modulos principales:
 
-```bash
-docker compose exec db python scripts/etl_run.py --file data/raw/tu_archivo.xlsx --execute-core
-```
+- `mode_selector.py`: decide `sql`, `rag` o `hybrid`.
+- `catalog.py`: describe tablas permitidas y tablas relevantes segun la pregunta y la pestana.
+- `sql_validator.py`: valida la consulta generada por el LLM.
+- `documents.py`: convierte filas y descripciones de esquema en documentos indexables.
+- `indexer.py`: extrae documentos desde `core`.
+- `vector_store.py`: persiste y consulta el indice Chroma.
+- `llm.py`: encapsula llamadas a OpenAI para embeddings, SQL y sintesis final.
+- `service.py`: orquesta todo.
 
-### Localmente (Requiere PostgreSQL corriendo)
+### 12.2 Estrategia de respuesta
 
-```bash
-python scripts/etl_run.py --file data/raw/tu_archivo.xlsx
-```
+### Modo SQL
 
-## 🌐 Arquitectura Web Inicial
+Adecuado para:
 
-La aplicación web se divide ahora en dos capas:
+- totales,
+- rankings,
+- comparativas,
+- filtros,
+- tendencias.
 
-1. **Backend API (`backend/src/app_api`)**
-   - Expone endpoints FastAPI para consultar datos del esquema `core`
-   - Reutiliza la lógica ETL existente para la carga de Excel desde la interfaz
-   - Primeros endpoints implementados:
-     - `GET /health`
-     - `GET /api/publications`
-     - `GET /api/publications/stats/types`
-     - `GET /api/publications/stats/years`
-     - `POST /api/uploads/excel`
+### Modo RAG
 
-2. **Frontend (`frontend/`)**
-   - Aplicación React + Vite
-   - Navegación por pestañas
-   - Primera vista para `Publicaciones`
-   - Zona drag and drop para importar Excel
+Adecuado para:
 
-### Arranque local del prototipo web
+- resumenes,
+- preguntas semanticas,
+- descripcion de registros,
+- preguntas donde importa el texto libre.
 
-Instalar dependencias del backend:
+### Modo Hybrid
 
-```bash
-pip install -e backend[dev]
-```
+Adecuado para:
 
-Arrancar la API:
+- preguntas mixtas,
+- insights,
+- comparaciones con explicacion textual.
 
-```bash
-python scripts/run_api.py
-```
+### 12.3 Persistencia del indice
 
-Instalar dependencias del frontend:
+El indice del asistente se guarda en:
 
-```bash
-cd frontend
-npm install
-```
+- `data/ai_index`
 
-Arrancar el frontend:
+Esto significa que:
 
-```bash
-npm run dev
-```
+- sobrevive a reinicios si el volumen o carpeta persiste,
+- puede reconstruirse via endpoint o tras uploads,
+- y depende de que `OPENAI_API_KEY` este configurada.
 
-## Docker Depliegue
+---
 
-La aplicacion ya puede desplegarse completamente con Docker usando tres servicios:
+## 13. Configuracion
 
-1. `db`: PostgreSQL con los scripts de inicializacion de `db/init`
-2. `api`: FastAPI con acceso al esquema `core` y reutilizacion del ETL
-3. `frontend`: React compilado y servido con `nginx`, incluyendo proxy a `/api`
+El archivo central es `backend/src/etl/config.py`.
 
-### Construir y arrancar todo
-
-Desde la raiz de `app/`:
-
-```powershell
-.\scripts\docker_up.ps1 -NoBuild
-```
-
-Ese script intenta primero levantar el despliegue con imagenes desde `docker.io`. Si el registry principal falla por conectividad o resolucion, reintenta automaticamente con `mirror.gcr.io`.
-
-Si prefieres usar Docker Compose directamente, sigue estando disponible, pero en ese caso no hay fallback automatico de registry.
-
-### URLs de acceso
-
-- Frontend: `http://localhost:8080`
-- API FastAPI: `http://localhost:8000`
-- Healthcheck API: `http://localhost:8000/health`
-- PostgreSQL: `localhost:5432`
-
-### Parar el despliegue
-
-```bash
-docker compose down
-```
-
-### Reconstruir si cambias backend o frontend
-
-```powershell
-.\scripts\docker_up.ps1
-```
-
-### Ver logs
-
-```bash
-docker compose logs -f api
-docker compose logs -f frontend
-docker compose logs -f db
-```
-
-### Cargar datos iniciales dentro del despliegue Docker
-
-Si ya tienes los contenedores levantados y quieres cargar el Excel inicial en la base:
-
-```bash
-docker compose exec api python /app/scripts/etl_run.py --file /app/data/raw/data.xlsx
-```
-
-### Reinicio limpio para demo
-
-Para dejar la demo en un estado reproducible desde cero:
-
-```powershell
-.\scripts\reset_demo.ps1
-```
-
-## Asistente IA hibrido
-
-La plataforma incluye ahora un asistente conversacional integrado en el dashboard con una arquitectura hibrida:
-
-- `Text-to-SQL` seguro para agregados, rankings, filtros, comparativas y tendencias sobre PostgreSQL.
-- `RAG` semantico persistido en `data/ai_index` para recuperar contexto textual de publicaciones, proyectos, informes, premios, actividades, propiedades y TFEs.
-- Sintesis final del LLM usando resultados SQL, contexto recuperado y catalogo del esquema `core`.
-
-### Endpoints nuevos
-
-- `POST /api/assistant/chat`
-- `POST /api/assistant/reindex`
-- `GET /api/assistant/status`
-
-### Variables de entorno nuevas
-
-Define estas variables en el backend o en `docker-compose`:
+Variables importantes:
 
 ```env
-OPENAI_API_KEY=...
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=etl_db
+POSTGRES_PORT=5432
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/etl_db
+
+OPENAI_API_KEY=
 OPENAI_CHAT_MODEL=gpt-4.1-mini
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 AI_INDEX_DIR=/app/data/ai_index
@@ -248,219 +663,327 @@ AI_SQL_MAX_LIMIT=200
 AI_RETRIEVAL_DEFAULT_K=8
 ```
 
-### Reconstruir el indice
+### Observaciones
 
-Con la aplicacion levantada:
+- si `DATABASE_URL` no se define, el backend intenta construirla con `POSTGRES_*`,
+- si `OPENAI_API_KEY` falta, el asistente no podra chatear ni reindexar,
+- `AI_AUTO_REINDEX_ON_UPLOAD=true` hace que cada importacion intente refrescar el indice.
 
-```bash
-curl -X POST http://localhost:8000/api/assistant/reindex
-```
+---
 
-El indice tambien puede regenerarse desde el drawer del asistente y, si `AI_AUTO_REINDEX_ON_UPLOAD=true`, se relanza automaticamente tras `POST /api/uploads/excel` y `POST /api/uploads/manual`.
+## 14. Despliegue local sin Docker
 
-### Probar el asistente
+### 14.1 Requisitos
 
-1. Levanta el stack con `docker compose up --build`.
-2. Carga datos en la plataforma si la base esta vacia.
-3. Reconstruye el indice con `POST /api/assistant/reindex`.
-4. Abre `http://localhost:8080`, entra al dashboard y pulsa `Asistente IA`.
-5. Haz preguntas como `Que autor tiene mas publicaciones?` o `Resume la actividad de divulgacion mas reciente`.
+- Python 3.11 o superior
+- Node.js 22 o equivalente compatible
+- PostgreSQL disponible
 
-### Tests relacionados
+### 14.2 Backend
 
 ```bash
-.venv\Scripts\python.exe -m pytest backend/tests/test_assistant_sql_validator.py backend/tests/test_assistant_mode_selector.py backend/tests/test_assistant_documents.py backend/tests/test_assistant_router.py backend/tests/test_uploads_manual.py
+pip install -e backend[dev]
+python scripts/run_api.py
 ```
 
-Ese script hace lo siguiente:
+La API queda en:
 
-1. `docker compose down -v`
-2. ejecuta `.\scripts\docker_up.ps1` para intentar `docker.io` y, si falla el registry, reintentar con `mirror.gcr.io`
-3. espera a que la API responda en `http://127.0.0.1:8000/health`
-4. recarga el fichero inicial `data/raw/data.xlsx` en la base
+- `http://127.0.0.1:8000`
 
-Opciones disponibles:
+### 14.3 Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+El frontend queda en:
+
+- `http://127.0.0.1:5173`
+
+En desarrollo, Vite proxya:
+
+- `/api` -> `http://127.0.0.1:8000`
+- `/health` -> `http://127.0.0.1:8000`
+
+### 14.4 Ejecutar ETL local
+
+```bash
+python scripts/etl_run.py --file data/raw/tu_archivo.xlsx
+```
+
+Para cargar solo en staging:
+
+```bash
+python scripts/etl_run.py --file data/raw/tu_archivo.xlsx --skip-core
+```
+
+---
+
+## 15. Despliegue con Docker
+
+### 15.1 Servicios
+
+`docker-compose.yml` define tres servicios:
+
+1. `db`
+   - PostgreSQL 16
+   - inicializa `db/init`
+
+2. `api`
+   - imagen Python
+   - instala el backend como paquete editable
+   - expone FastAPI en `8000`
+
+3. `frontend`
+   - compila React en una etapa Node
+   - sirve el build con Nginx
+   - proxya `/api` y `/health` al servicio `api`
+
+### 15.2 Arranque rapido
 
 ```powershell
-.\scripts\reset_demo.ps1 -LoadSample:$false
-.\scripts\reset_demo.ps1 -SampleFile "/app/data/raw/otro_fichero.xlsx"
+.\scripts\docker_up.ps1
 ```
 
-### Flujo recomendado para defensa o demo
+Este script:
 
-1. Ejecutar `.\scripts\reset_demo.ps1`
-2. Abrir `http://localhost:8080`
-3. Verificar `http://localhost:8000/health`
-4. Probar la vista de publicaciones
-5. Probar la importacion de Excel desde la interfaz
+- intenta usar imagenes base desde `docker.io`,
+- si falla por conectividad con el registry, reintenta con `mirror.gcr.io`,
+- y ejecuta `docker compose up --build -d` salvo que se indique lo contrario.
 
-**Parámetros disponibles:**
-- `--file` (requerido): Ruta al archivo Excel
-- `--skip-core`: Salta la carga en esquema `core` (solo carga en `stg`)
-- `--execute-core`: Ejecuta todas las fases incluyendo transformación y carga en `core`
+### Variante sin build
 
-**Ejemplo completo:**
+```powershell
+.\scripts\docker_up.ps1 -NoBuild
+```
+
+### Alternativa directa con Compose
 
 ```bash
-python scripts/etl_run.py --file data/raw/demo.xlsx --execute-core
+docker compose up --build -d
 ```
 
----
+### 15.3 URLs
 
-## 🔍 Verificando la Base de Datos con PostgreSQL
+- Frontend: `http://localhost:8080`
+- API: `http://localhost:8000`
+- Health: `http://localhost:8000/health`
+- PostgreSQL: `localhost:5432`
 
-### Conectarse a la Base de Datos
-
-Los nombres y credenciales usados por defecto en el proyecto (tal y como se especifican en el trabajo) son:
-
-- **Usuario**: `postgres`
-- **Contraseña**: `postgres` (puede cambiarse estableciendo `POSTGRES_PASSWORD`)
-- **Base de datos**: `etl_db` (configurada vía `POSTGRES_DB`)
-- **Puerto**: `5432` (variable `POSTGRES_PORT`)
-
-Estos valores se exportan al contenedor mediante un fichero `.env` en la raíz del proyecto o directamente en el entorno del shell. Ejemplo de `.env`:
-
-```ini
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
-POSTGRES_DB=etl_db
-POSTGRES_PORT=5432
-```
-
-Con los servicios arrancados, hay dos formas de conectarse según prefieras:
-
-*Desde tu máquina (si tienes `psql` instalado):*
-
-```bash
-psql -h localhost -p 5432 -U postgres -d etl_db
-```
-
-Cuando se te pida la contraseña, ingresa: `postgres`.
-
-*Dentro del contenedor Postgres (útil si no tienes cliente en el host):*
-
-```bash
-docker exec -it uc3m-research-db psql -U alejandro -d db
-```
-
-En este segundo ejemplo se usa el usuario `alejandro` y la base de datos `db`, que son los valores que tú empleas en tu entorno. Ajusta el nombre de usuario y de la base de datos según la configuración real. Una vez conectado verás el prompt de `psql` correspondiente al esquema usado.
-
-> ⚠️ Si cambias los valores en `.env`, asegúrate de reiniciar los contenedores para que Docker Compose los lea de nuevo: `docker compose down && docker compose up -d`.
-
-### Comandos Útiles para Verificación
-
-#### **Listar todos los esquemas:**
-```sql
-\dn
-```
-
-#### **Listar tablas del esquema de staging (stg):**
-```sql
-\dt stg.*
-```
-
-#### **Listar tablas del esquema core:**
-```sql
-\dt core.*
-```
-
-#### **Ver estructura de una tabla específica:**
-```sql
-\d stg.nombre_tabla
-```
-
-Ejemplo:
-```sql
-\d stg.investigadores
-```
-
-#### **Contar registros en una tabla:**
-```sql
-SELECT COUNT(*) FROM stg.investigadores;
-```
-
-#### **Ver los primeros 10 registros:**
-```sql
-SELECT * FROM stg.investigadores LIMIT 10;
-```
-
-#### **Ver columnas y tipos de datos:**
-```sql
-\d+ core.tabla_principal
-```
-
-#### **Ver estadísticas de carga (auditoría):**
-Si el sistema registra auditoría:
-```sql
-SELECT * FROM shared.audit_log ORDER BY execution_date DESC LIMIT 20;
-```
-
-#### **Salir de psql:**
-```sql
-\q
-```
-
----
-
-### Ejemplo Completo de Verificación Post-ETL
-
-```bash
-# Conectar a la base de datos
-psql -h localhost -U postgres -d etl_db
-
-# Dentro de psql, ejecutar:
-\dt stg.*
-SELECT COUNT(*) as "Registros en stg.investigadores" FROM stg.investigadores;
-
-\dt core.*
-SELECT COUNT(*) as "Registros en core.investigadores" FROM core.investigadores;
-
-# Ver esquema de una tabla
-\d core.investigadores
-```
-
----
-
-## 🏗️ Arquitectura del Sistema ETL
-
-El pipeline ETL sigue un flujo de transformación en 4 etapas:
-
-1. **Extract**: Lee el archivo Excel usando `extract/excel_reader.py`
-2. **Load STG**: Carga datos crudos al esquema `stg` con `load_stg/writer.py`
-3. **Transform**: Aplica validaciones y normalizaciones con `transform/validators.py`
-4. **Load CORE**: Carga datos transformados al esquema `core` con `load_core/loader.py`
-
-La auditoría se registra en cada etapa para garantizar trazabilidad completa.
-
----
-
-## 📝 Estructura de Configuración
-
-La configuración centralizada está en `backend/src/etl/config.py` y contiene:
-- Credenciales de base de datos
-- Rutas de archivos
-- Parámetros de validación
-- Configuración de esquemas (`stg` y `core`)
-
----
-
-## 🛑 Detener los Servicios
+### 15.4 Parada
 
 ```bash
 docker compose down
 ```
 
-Para eliminar también los volúmenes (datos de la base de datos):
+Para borrar tambien los volumenes:
 
 ```bash
 docker compose down -v
 ```
 
+### 15.5 Cargar datos dentro del despliegue
+
+```bash
+docker compose exec api python /app/scripts/etl_run.py --file /app/data/raw/data.xlsx
+```
+
+Para solo staging:
+
+```bash
+docker compose exec api python /app/scripts/etl_run.py --file /app/data/raw/data.xlsx --skip-core
+```
+
+### 15.6 Reinicio limpio de demo
+
+```powershell
+.\scripts\reset_demo.ps1
+```
+
+Ese script:
+
+1. hace `docker compose down -v`,
+2. reconstruye o reutiliza imagenes,
+3. espera a que `/health` responda,
+4. carga el Excel de ejemplo por defecto.
+
+Opciones utiles:
+
+```powershell
+.\scripts\reset_demo.ps1 -LoadSample:$false
+.\scripts\reset_demo.ps1 -SampleFile "/app/data/raw/otro_fichero.xlsx"
+.\scripts\reset_demo.ps1 -ForceBuild
+```
+
 ---
 
-## 📞 Notas Importantes
+## 16. Operaciones utiles
 
-- Los archivos Excel de entrada deben colocarse en `data/raw/`
-- Los esquemas `stg` y `core` se crean automáticamente al iniciar PostgreSQL
-- Cada ejecución del ETL añade nuevos registros sin eliminar los anteriores (comportamiento append)
-- Los logs de ejecución se mantienen en las tablas de auditoría para debugging
+### 16.1 Logs
+
+```bash
+docker compose logs -f api
+docker compose logs -f frontend
+docker compose logs -f db
+```
+
+### 16.2 Estado de contenedores
+
+```bash
+docker compose ps
+```
+
+### 16.3 Reindexar asistente
+
+```bash
+curl -X POST http://localhost:8000/api/assistant/reindex
+```
+
+### 16.4 Flujo recomendado para demo
+
+1. ejecutar `.\scripts\reset_demo.ps1`,
+2. abrir `http://localhost:8080`,
+3. comprobar `http://localhost:8000/health`,
+4. revisar varias pestanas del dashboard,
+5. probar una importacion,
+6. abrir el asistente y lanzar preguntas SQL, RAG e hibridas.
+
+---
+
+## 17. Verificacion de base de datos
+
+### 17.1 Conexion desde host
+
+```bash
+psql -h localhost -p 5432 -U postgres -d etl_db
+```
+
+O con tus credenciales reales si difieren de las de ejemplo.
+
+### 17.2 Conexion dentro del contenedor
+
+```bash
+docker exec -it uc3m-research-db psql -U postgres -d etl_db
+```
+
+### 17.3 Consultas utiles
+
+### Esquemas
+
+```sql
+\dn
+```
+
+### Tablas staging
+
+```sql
+\dt stg.*
+```
+
+### Tablas core
+
+```sql
+\dt core.*
+```
+
+### Auditoria de cargas
+
+```sql
+SELECT * FROM stg.load_audit ORDER BY loaded_at DESC LIMIT 20;
+```
+
+### Conteos basicos
+
+```sql
+SELECT COUNT(*) FROM core.publicacion;
+SELECT COUNT(*) FROM core.personal_investigacion;
+SELECT COUNT(*) FROM core.proyecto;
+```
+
+### Candidatos a duplicado
+
+```sql
+SELECT id, nombre_a, nombre_b, score, status
+FROM core.personal_duplicate_candidate
+ORDER BY score DESC, id ASC
+LIMIT 20;
+```
+
+---
+
+## 18. Testing
+
+### Ejecutar todo
+
+```bash
+pytest backend/tests
+```
+
+### Tests especialmente utiles para entender el proyecto
+
+- `test_loader_people_normalization.py`
+  - explica la logica de nombres, separadores y canonizacion.
+
+- `test_loader_field_mapping.py`
+  - explica como se mapean columnas opcionales y compatibilidad legacy.
+
+- `test_uploads_manual.py`
+  - explica el flujo de importacion manual.
+
+- `test_assistant_sql_validator.py`
+  - explica las restricciones de seguridad del asistente.
+
+- `test_assistant_mode_selector.py`
+  - explica como el asistente decide el modo.
+
+---
+
+## 19. Decisiones y limites actuales
+
+### Decisiones conscientes
+
+- Login sin autenticacion real: la pantalla de acceso es solo de navegacion/maquetacion.
+- Sin ORM: el acceso a datos se hace con SQL directo sobre `psycopg`.
+- ETL y API comparten logica: se prioriza coherencia sobre separacion fisica de servicios.
+- Dashboard con endpoints agregados: se evita cargar logica de negocio en el frontend.
+
+### Limites actuales
+
+- no hay gestion real de usuarios, permisos ni sesiones,
+- no hay migraciones versionadas del esquema; el sistema se apoya en SQL de inicializacion y ajustes defensivos en runtime,
+- el asistente depende de OpenAI para embeddings, SQL y sintesis,
+- el frontend usa navegacion simple por hash y no un router completo.
+
+### Que archivo leer primero para entender la logica
+
+Si vas a estudiar el codigo en profundidad, el orden mas util es:
+
+1. `db/init/01_core.sql`
+2. `backend/src/etl/load_core/loader.py`
+3. `backend/src/etl/transform/validators.py`
+4. `backend/src/app_api/routers/uploads.py`
+5. `backend/src/app_api/routers/insights.py`
+6. `backend/src/app_api/services/assistant/service.py`
+7. `frontend/src/App.tsx`
+8. `frontend/src/api/client.ts`
+
+---
+
+## Anexo: ejemplos de preguntas para el asistente
+
+### SQL
+
+- `Que autor tiene mas publicaciones?`
+- `Cuantos proyectos activos hay hoy?`
+- `Top 10 financiadores por numero de proyectos`
+
+### RAG
+
+- `Resume la actividad de divulgacion mas reciente`
+- `Habla de las publicaciones relacionadas con accesibilidad`
+
+### Hybrid
+
+- `Que insights relevantes observas entre publicaciones, proyectos y premios?`
