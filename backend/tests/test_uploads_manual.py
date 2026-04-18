@@ -3,6 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from fastapi import BackgroundTasks
 from fastapi import HTTPException
 
 from app_api.routers import uploads
@@ -64,7 +65,7 @@ async def test_manual_upload_builds_dataframe_and_reuses_import_pipeline(monkeyp
         },
     )
 
-    response = await uploads.upload_manual(payload)
+    response = await uploads.upload_manual(payload, BackgroundTasks())
 
     assert response["load_id"] == 77
     assert response["inserted_rows"] == 1
@@ -94,7 +95,7 @@ async def test_manual_upload_rejects_completely_empty_form():
     payload = uploads.ManualUploadPayload(sheet="PUBLICACIONES", values={})
 
     with pytest.raises(HTTPException) as exc_info:
-        await uploads.upload_manual(payload)
+        await uploads.upload_manual(payload, BackgroundTasks())
 
     assert exc_info.value.status_code == 400
     assert "al menos un campo" in str(exc_info.value.detail)

@@ -2,22 +2,27 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import pandas as pd
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from app_api.services.assistant import get_assistant_service
+from app_api.services.assistant.errors import AssistantConfigurationError
 from etl.extract.excel_reader import read_excel
 from etl.import_schema import build_manual_dataframe, list_import_sheets
 from etl.load_core.loader import load_core
 from etl.load_stg.writer import load_staging
 from etl.shared.audit import compute_hash_bytes, register_load, register_virtual_load, update_status
 from etl.transform.validators import filter_valid_rows
+from etl.config import settings
 
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
+logger = logging.getLogger(__name__)
 
 
 class ManualUploadPayload(BaseModel):
@@ -80,13 +85,27 @@ def _process_uploaded_sheets(
     return _build_upload_response(load_id, filename, sheets, valid_sheets, summary, issues)
 
 
+def _trigger_assistant_reindex() -> None:
+    if not settings.ai_auto_reindex_on_upload:
+        return
+    try:
+        get_assistant_service().reindex()
+    except AssistantConfigurationError:
+        logger.info("Asistente IA sin OPENAI_API_KEY; se omite reindexado automatico.")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Fallo el reindexado automatico del asistente: %s", exc)
+
+
 @router.get("/manual/schema")
 async def get_manual_import_schema() -> dict[str, object]:
     return {"sheets": list_import_sheets()}
 
 
 @router.post("/excel")
-async def upload_excel(file: UploadFile = File(...)) -> dict[str, object]:
+async def upload_excel(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+) -> dict[str, object]:
     suffix = Path(file.filename or "input.xlsx").suffix or ".xlsx"
     with NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         temp_path = Path(tmp.name)
@@ -96,12 +115,14 @@ async def upload_excel(file: UploadFile = File(...)) -> dict[str, object]:
     load_id = register_load(temp_path, source_user="web-ui")
     try:
         sheets = read_excel(temp_path)
-        return _process_uploaded_sheets(
+        response = _process_uploaded_sheets(
             load_id=load_id,
             filename=file.filename or temp_path.name,
             source_file=file.filename or temp_path.name,
             sheets=sheets,
         )
+        background_tasks.add_task(_trigger_assistant_reindex)
+        return response
     except Exception as exc:  # noqa: BLE001
         update_status(load_id, "error", str(exc))
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -110,7 +131,10 @@ async def upload_excel(file: UploadFile = File(...)) -> dict[str, object]:
 
 
 @router.post("/manual")
-async def upload_manual(payload: ManualUploadPayload) -> dict[str, object]:
+async def upload_manual(
+    payload: ManualUploadPayload,
+    background_tasks: BackgroundTasks,
+) -> dict[str, object]:
     try:
         dataframe = build_manual_dataframe(payload.sheet, payload.values)
     except ValueError as exc:
@@ -128,12 +152,14 @@ async def upload_manual(payload: ManualUploadPayload) -> dict[str, object]:
 
     try:
         sheets = {payload.sheet: dataframe}
-        return _process_uploaded_sheets(
+        response = _process_uploaded_sheets(
             load_id=load_id,
             filename=f"Entrada manual - {payload.sheet}",
             source_file=filename,
             sheets=sheets,
         )
+        background_tasks.add_task(_trigger_assistant_reindex)
+        return response
     except Exception as exc:  # noqa: BLE001
         update_status(load_id, "error", str(exc))
         raise HTTPException(status_code=400, detail=str(exc)) from exc

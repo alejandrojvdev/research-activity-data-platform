@@ -11,12 +11,14 @@ dependencies = [
   "alembic",
   "pydantic",
   "fastapi",
+  "chromadb",
+  "openai",
   "uvicorn[standard]",
   "python-multipart",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "ruff", "black"]
+dev = ["pytest", "pytest-cov", "ruff", "black", "httpx"]
 
 [build-system]
 requires = ["setuptools>=61.0"]

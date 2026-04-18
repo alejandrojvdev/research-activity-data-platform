@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import hulatLogo from "./assets/logo-hulat.png";
 import uc3mLogo from "./assets/logo-uc3m.png";
+import { AssistantChat } from "./components/AssistantChat";
 import { ImportPanel } from "./components/ImportPanel";
 import { AwardsPage } from "./pages/AwardsPage";
 import { AuthorsPage } from "./pages/AuthorsPage";
@@ -222,6 +223,8 @@ function DashboardScreen() {
           </section>
         </div>
       ) : null}
+
+      <AssistantChat activeTab={activeTab} />
     </div>
   );
 }

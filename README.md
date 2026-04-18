@@ -218,6 +218,60 @@ Para dejar la demo en un estado reproducible desde cero:
 .\scripts\reset_demo.ps1
 ```
 
+## Asistente IA hibrido
+
+La plataforma incluye ahora un asistente conversacional integrado en el dashboard con una arquitectura hibrida:
+
+- `Text-to-SQL` seguro para agregados, rankings, filtros, comparativas y tendencias sobre PostgreSQL.
+- `RAG` semantico persistido en `data/ai_index` para recuperar contexto textual de publicaciones, proyectos, informes, premios, actividades, propiedades y TFEs.
+- Sintesis final del LLM usando resultados SQL, contexto recuperado y catalogo del esquema `core`.
+
+### Endpoints nuevos
+
+- `POST /api/assistant/chat`
+- `POST /api/assistant/reindex`
+- `GET /api/assistant/status`
+
+### Variables de entorno nuevas
+
+Define estas variables en el backend o en `docker-compose`:
+
+```env
+OPENAI_API_KEY=...
+OPENAI_CHAT_MODEL=gpt-4.1-mini
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+AI_INDEX_DIR=/app/data/ai_index
+AI_AUTO_REINDEX_ON_UPLOAD=true
+AI_SQL_TIMEOUT_MS=5000
+AI_SQL_DEFAULT_LIMIT=50
+AI_SQL_MAX_LIMIT=200
+AI_RETRIEVAL_DEFAULT_K=8
+```
+
+### Reconstruir el indice
+
+Con la aplicacion levantada:
+
+```bash
+curl -X POST http://localhost:8000/api/assistant/reindex
+```
+
+El indice tambien puede regenerarse desde el drawer del asistente y, si `AI_AUTO_REINDEX_ON_UPLOAD=true`, se relanza automaticamente tras `POST /api/uploads/excel` y `POST /api/uploads/manual`.
+
+### Probar el asistente
+
+1. Levanta el stack con `docker compose up --build`.
+2. Carga datos en la plataforma si la base esta vacia.
+3. Reconstruye el indice con `POST /api/assistant/reindex`.
+4. Abre `http://localhost:8080`, entra al dashboard y pulsa `Asistente IA`.
+5. Haz preguntas como `Que autor tiene mas publicaciones?` o `Resume la actividad de divulgacion mas reciente`.
+
+### Tests relacionados
+
+```bash
+.venv\Scripts\python.exe -m pytest backend/tests/test_assistant_sql_validator.py backend/tests/test_assistant_mode_selector.py backend/tests/test_assistant_documents.py backend/tests/test_assistant_router.py backend/tests/test_uploads_manual.py
+```
+
 Ese script hace lo siguiente:
 
 1. `docker compose down -v`

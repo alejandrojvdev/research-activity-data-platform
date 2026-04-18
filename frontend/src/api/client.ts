@@ -252,6 +252,41 @@ export type ManualImportSchemaResponse = {
   sheets: ManualImportSheet[];
 };
 
+export type AssistantMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type AssistantSource = {
+  source_type: "table_row" | "schema_doc" | "summary";
+  table: string;
+  record_id: string | null;
+  label: string;
+  snippet: string;
+};
+
+export type AssistantChatResponse = {
+  answer: string;
+  mode: "sql" | "rag" | "hybrid";
+  sql_used: string | null;
+  sources: AssistantSource[];
+  warnings: string[];
+  suggested_followups: string[];
+};
+
+export type AssistantStatusResponse = {
+  ready: boolean;
+  openai_configured: boolean;
+  chat_model: string;
+  embedding_model: string;
+  index_path: string;
+  collection_name: string;
+  document_count: number;
+  last_indexed_at: string | null;
+  auto_reindex_on_upload: boolean;
+  indexed_tables: string[];
+};
+
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
   if (!response.ok) {
@@ -308,6 +343,38 @@ export function fetchThesesSummary() {
 
 export function fetchManualImportSchema() {
   return getJson<ManualImportSchemaResponse>("/api/uploads/manual/schema");
+}
+
+export async function sendAssistantMessage(payload: {
+  messages: AssistantMessage[];
+  active_tab: string;
+  top_k?: number;
+}): Promise<AssistantChatResponse> {
+  const response = await fetch("/api/assistant/chat", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+  return response.json() as Promise<AssistantChatResponse>;
+}
+
+export function fetchAssistantStatus() {
+  return getJson<AssistantStatusResponse>("/api/assistant/status");
+}
+
+export async function reindexAssistant() {
+  const response = await fetch("/api/assistant/reindex", {
+    method: "POST",
+  });
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+  return response.json() as Promise<AssistantStatusResponse>;
 }
 
 export async function submitExcelUpload(body: FormData): Promise<UploadResult> {

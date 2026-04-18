@@ -1,0 +1,16 @@
+{
+  "document_count": 345,
+  "last_indexed_at": "2026-04-13T12:08:51Z",
+  "indexed_tables": [
+    "core.actividad_divulgacion",
+    "core.actividad_formacion",
+    "core.informe",
+    "core.personal_investigacion",
+    "core.premio",
+    "core.propiedad_intelectual_software",
+    "core.proyecto",
+    "core.proyecto_fin_estudios",
+    "core.publicacion",
+    "core.registro_marca"
+  ]
+}
