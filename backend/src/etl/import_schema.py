@@ -163,6 +163,7 @@ IMPORT_SHEETS_BY_NAME = {sheet.name: sheet for sheet in IMPORT_SHEETS}
 
 
 def list_import_sheets() -> list[dict[str, Any]]:
+    # La API devuelve este payload al frontend para renderizar formularios dinamicos.
     return [asdict(sheet) for sheet in IMPORT_SHEETS]
 
 
@@ -171,6 +172,7 @@ def get_import_sheet(sheet_name: str) -> ImportSheet | None:
 
 
 def build_manual_dataframe(sheet_name: str, values: dict[str, object]) -> pd.DataFrame:
+    # Convierte la entrada manual al mismo formato tabular que espera el ETL.
     sheet = get_import_sheet(sheet_name)
     if sheet is None:
         raise ValueError(f"Hoja no soportada: {sheet_name}")

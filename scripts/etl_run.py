@@ -20,6 +20,7 @@ from etl.transform.validators import filter_valid_rows
 
 
 def main() -> None:
+    # Script operativo del ETL completo desde CLI.
     parser = argparse.ArgumentParser(description="Ejecuta el ETL desde un Excel.")
     parser.add_argument("--file", required=True, help="Ruta al Excel de entrada.")
     parser.add_argument(
@@ -36,6 +37,7 @@ def main() -> None:
         sheets = read_excel(excel_path)
         load_staging(sheets, source_file=excel_path.name, load_audit_id=load_id)
         if not args.skip_core:
+            # Solo las filas validas pasan a core; el resto se informa en auditoria.
             valid_sheets, issues = filter_valid_rows(sheets)
             core_summary = load_core(valid_sheets)
             if issues:

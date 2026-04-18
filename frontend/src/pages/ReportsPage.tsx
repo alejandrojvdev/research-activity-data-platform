@@ -17,6 +17,7 @@ import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { truncate } from "../utils/formatters";
 
 export function ReportsPage() {
+  // Vista de informes orientada a evolucion temporal y autoria.
   const [data, setData] = useState<ReportsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +45,7 @@ export function ReportsPage() {
   }, []);
 
   const collaborativeReports = (data?.rows ?? []).filter((row) => row.author_count > 1).length;
+  // Esta metrica se deriva en frontend porque ya llega el detalle de autores por informe.
 
   return (
     <section className="dashboard-page">

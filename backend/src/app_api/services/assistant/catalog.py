@@ -237,10 +237,13 @@ KEYWORD_TO_TABLES: dict[str, tuple[str, ...]] = {
 
 
 def allowed_tables() -> set[str]:
+    # El validador SQL usa este catalogo como lista blanca de tablas consultables.
     return set(TABLE_CATALOG.keys())
 
 
 def infer_focus_tables(question: str, active_tab: str | None) -> list[str]:
+    # Combina contexto de la pestana activa con palabras clave del usuario para
+    # reducir el espacio de tablas que ve el LLM.
     tables: list[str] = []
     seen: set[str] = set()
 
@@ -276,6 +279,8 @@ def infer_focus_tables(question: str, active_tab: str | None) -> list[str]:
 
 
 def render_schema_context(focus_tables: list[str], active_tab: str | None) -> str:
+    # Este texto se pasa al LLM para que genere SQL y sintesis con contexto
+    # suficiente sin exponer todo el esquema de la BD.
     lines = [
         "Reglas de dominio:",
         "- El esquema permitido es solo core.",
@@ -295,6 +300,8 @@ def render_schema_context(focus_tables: list[str], active_tab: str | None) -> st
 
 
 def build_schema_documents() -> list[dict[str, str]]:
+    # Ademas de filas reales, el indice RAG guarda documentos del esquema para
+    # que el asistente pueda explicar que representa cada tabla.
     documents: list[dict[str, str]] = []
     for table_name, catalog in TABLE_CATALOG.items():
         documents.append(

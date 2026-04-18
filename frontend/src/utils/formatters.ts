@@ -1,4 +1,5 @@
 export function formatDate(value: string | null | undefined) {
+  // Intenta formatear fechas ISO devueltas por la API para presentacion local.
   if (!value) {
     return "-";
   }
@@ -20,6 +21,7 @@ export function truncate(value: string | null | undefined, maxLength = 120) {
 }
 
 export function formatText(value: string | null | undefined) {
+  // Uniformiza nulos y cadenas vacias en tablas y tarjetas.
   if (!value) {
     return "-";
   }

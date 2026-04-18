@@ -38,6 +38,8 @@ def _build_upload_response(
     summary,
     issues,
 ) -> dict[str, object]:
+    # El frontend necesita saber tanto lo insertado como lo rechazado por hoja
+    # para poder explicar la carga sin consultar otra vez a la API.
     issue_count_by_sheet: dict[str, int] = {}
     for issue in issues:
         issue_count_by_sheet[issue.sheet] = issue_count_by_sheet.get(issue.sheet, 0) + 1
@@ -76,6 +78,7 @@ def _process_uploaded_sheets(
     source_file: str,
     sheets: dict[str, pd.DataFrame],
 ) -> dict[str, object]:
+    # Flujo comun entre Excel y formulario manual: staging -> validacion -> core.
     load_staging(sheets, source_file=source_file, load_audit_id=load_id)
     valid_sheets, issues = filter_valid_rows(sheets)
     summary = load_core(valid_sheets)
@@ -86,6 +89,7 @@ def _process_uploaded_sheets(
 
 
 def _trigger_assistant_reindex() -> None:
+    # El reindexado se deja en background para no bloquear la respuesta del upload.
     if not settings.ai_auto_reindex_on_upload:
         return
     try:
@@ -98,6 +102,7 @@ def _trigger_assistant_reindex() -> None:
 
 @router.get("/manual/schema")
 async def get_manual_import_schema() -> dict[str, object]:
+    # El formulario del frontend se construye dinamicamente a partir de esta metadata.
     return {"sheets": list_import_sheets()}
 
 
@@ -106,6 +111,8 @@ async def upload_excel(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
 ) -> dict[str, object]:
+    # El fichero se guarda temporalmente solo para reutilizar el lector ETL
+    # y poder registrar la carga con hash y tamano reales.
     suffix = Path(file.filename or "input.xlsx").suffix or ".xlsx"
     with NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         temp_path = Path(tmp.name)
@@ -135,6 +142,8 @@ async def upload_manual(
     payload: ManualUploadPayload,
     background_tasks: BackgroundTasks,
 ) -> dict[str, object]:
+    # La carga manual se transforma primero a un DataFrame con la misma forma
+    # que una hoja Excel para reaprovechar el mismo pipeline ETL.
     try:
         dataframe = build_manual_dataframe(payload.sheet, payload.values)
     except ValueError as exc:

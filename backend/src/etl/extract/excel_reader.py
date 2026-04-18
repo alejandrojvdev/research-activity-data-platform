@@ -25,6 +25,7 @@ def read_excel(path: str | Path) -> Dict[str, pd.DataFrame]:
 
     excel = pd.read_excel(file_path, sheet_name=None, dtype=str)
     # Solo nos quedamos con las hojas conocidas, ignoramos instrucciones u otras.
+    # El contrato del ETL depende de nombres de hoja concretos.
     dataframes = {
         sheet: df.fillna("").copy()
         for sheet, df in excel.items()

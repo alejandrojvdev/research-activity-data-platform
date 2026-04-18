@@ -44,6 +44,7 @@ class AssistantService:
             conn.close()
 
     def bootstrap(self) -> None:
+        # En startup solo hace falta garantizar que existe el directorio persistente.
         self.vector_index.index_dir.mkdir(parents=True, exist_ok=True)
 
     def get_status(self) -> AssistantStatusResponse:
@@ -62,6 +63,8 @@ class AssistantService:
         )
 
     def reindex(self) -> AssistantStatusResponse:
+        # Reindexar significa: extraer documentos desde core -> calcular embeddings
+        # -> reconstruir coleccion persistente.
         self._ensure_openai_configured()
         with self._reindex_lock:
             with self._connection() as conn:
@@ -73,6 +76,7 @@ class AssistantService:
     def chat(self, payload: AssistantChatRequest) -> AssistantChatResponse:
         self._ensure_openai_configured()
         question = self._latest_user_message(payload)
+        # El modo condiciona si se intenta SQL, RAG o ambos.
         mode = select_assistant_mode(question)
         top_k = payload.top_k or settings.ai_retrieval_default_k
         focus_tables = infer_focus_tables(question, payload.active_tab)
@@ -112,6 +116,7 @@ class AssistantService:
                     )
                 ]
             except (AssistantLLMError, SQLValidationError, psycopg.Error) as exc:
+                # Un fallo SQL no invalida toda la respuesta si el indice RAG puede responder.
                 warnings.append(f"No se pudo completar la parte SQL: {exc}")
                 if mode == "sql" and self.vector_index.is_ready():
                     mode = "rag"
@@ -132,6 +137,7 @@ class AssistantService:
                 warnings.append("El indice semantico aun no esta construido. Ejecuta /api/assistant/reindex.")
 
         if not sql_rows and not rag_sources:
+            # Sin evidencia no se inventa respuesta; se devuelve fallo controlado.
             return AssistantChatResponse(
                 answer=(
                     "No tengo evidencia suficiente para responder con fiabilidad porque no hay resultados SQL validos "
@@ -169,6 +175,7 @@ class AssistantService:
         )
 
     def _execute_sql(self, sql: str) -> list[dict]:
+        # El timeout es local a la transaccion para limitar consultas generadas por el asistente.
         with self._connection() as conn:
             with conn.transaction():
                 conn.execute(f"SET LOCAL statement_timeout = '{settings.ai_sql_timeout_ms}ms'")
@@ -182,6 +189,7 @@ class AssistantService:
 
     @staticmethod
     def _latest_user_message(payload: AssistantChatRequest) -> str:
+        # La ultima pregunta del usuario es el disparador real de cada respuesta.
         for message in reversed(payload.messages):
             if message.role == "user":
                 return message.content.strip()

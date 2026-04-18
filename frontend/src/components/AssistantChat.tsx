@@ -21,6 +21,7 @@ type ChatEntry = {
 };
 
 function buildRequestMessages(entries: ChatEntry[]): AssistantMessage[] {
+  // El backend no necesita metadata de UI, solo rol y contenido textual.
   return entries.map((entry) => ({
     role: entry.role,
     content: entry.content,
@@ -28,6 +29,7 @@ function buildRequestMessages(entries: ChatEntry[]): AssistantMessage[] {
 }
 
 export function AssistantChat({ activeTab }: AssistantChatProps) {
+  // Drawer conversacional que contextualiza cada pregunta con la pestana activa.
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState("");
@@ -88,6 +90,7 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
     setIsSending(true);
 
     try {
+      // Se envia el historial visible para permitir continuidad conversacional.
       const response = await sendAssistantMessage({
         messages: buildRequestMessages(nextMessages),
         active_tab: activeTab,
@@ -118,6 +121,7 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
   }
 
   async function handleReindex() {
+    // Permite regenerar el indice semantico desde la propia UI.
     setIsReindexing(true);
     setError(null);
     try {

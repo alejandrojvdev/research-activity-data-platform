@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Imagenes base por defecto y mirror alternativo en caso de problemas con Docker Hub.
 $primaryImages = @{
     POSTGRES_IMAGE   = "docker.io/library/postgres:16"
     PYTHON_BASE_IMAGE = "docker.io/library/python:3.13-slim"
@@ -21,6 +22,7 @@ $mirrorImages = @{
 }
 
 function Get-ComposeUpArguments {
+    # Traduce los switches del script a argumentos de docker compose up.
     $arguments = @("up")
 
     if (-not $NoBuild) {
@@ -139,6 +141,7 @@ try {
     $arguments = Get-ComposeUpArguments
 
     if ($ForceMirror) {
+        # Ruta explicita para forzar el mirror sin probar docker.io primero.
         $mirrorAttempt = Invoke-DockerComposeAttempt -Images $mirrorImages -Label "mirror.gcr.io" -Arguments $arguments
 
         if ($mirrorAttempt.ExitCode -ne 0) {

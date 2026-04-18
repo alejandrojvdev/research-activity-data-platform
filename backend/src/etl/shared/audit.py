@@ -24,6 +24,7 @@ def compute_hash_bytes(content: bytes) -> str:
 
 
 def ensure_audit_table(conn) -> None:
+    # La auditoria vive en staging porque describe cargas, no entidades de negocio.
     conn.execute(
         """
         CREATE SCHEMA IF NOT EXISTS stg;
@@ -70,6 +71,8 @@ def register_virtual_load(
 
 
 def update_status(load_id: int, status: str, message: str | None = None) -> None:
+    # El estado final se actualiza una sola vez por carga para que frontend y
+    # operaciones puedan reconstruir que ha ocurrido.
     with psycopg.connect(settings.db_dsn, row_factory=dict_row, autocommit=True) as conn:
         conn.execute(
             "UPDATE stg.load_audit SET status=%s, message=%s WHERE id=%s",

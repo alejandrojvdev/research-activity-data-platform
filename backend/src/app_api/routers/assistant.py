@@ -12,6 +12,7 @@ router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 @router.post("/chat", response_model=AssistantChatResponse)
 def assistant_chat(payload: AssistantChatRequest) -> AssistantChatResponse:
+    # El router solo traduce errores tecnicos del servicio a errores HTTP.
     service = get_assistant_service()
     try:
         return service.chat(payload)
@@ -25,6 +26,7 @@ def assistant_chat(payload: AssistantChatRequest) -> AssistantChatResponse:
 
 @router.post("/reindex", response_model=AssistantStatusResponse)
 def assistant_reindex() -> AssistantStatusResponse:
+    # Reconstruye el indice semantico a partir del estado actual del esquema core.
     service = get_assistant_service()
     try:
         return service.reindex()
@@ -36,5 +38,6 @@ def assistant_reindex() -> AssistantStatusResponse:
 
 @router.get("/status", response_model=AssistantStatusResponse)
 def assistant_status() -> AssistantStatusResponse:
+    # Estado ligero consumido por el drawer del asistente en el frontend.
     service = get_assistant_service()
     return service.get_status()

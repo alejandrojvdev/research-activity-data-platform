@@ -15,6 +15,7 @@ function formatValue(value: MetricCard["value"]) {
 }
 
 export function MetricCards({ items }: MetricCardsProps) {
+  // Componente de presentacion simple para KPIs reutilizable en todas las pestanas.
   return (
     <section className="metrics-grid" aria-label="Indicadores clave">
       {items.map((item) => (

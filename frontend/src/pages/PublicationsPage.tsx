@@ -31,6 +31,7 @@ type PublicationsPageProps = {
 };
 
 export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
+  // Vista de publicaciones: combina KPIs, graficos y detalle eliminable.
   const [data, setData] = useState<PublicationsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -64,6 +65,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
   }, [refreshToken]);
 
   async function handleDelete(row: Publication) {
+    // La pagina fuerza recarga tras borrar para mantener metricas y tabla coherentes.
     const confirmed = window.confirm(`Se eliminara la publicacion "${row.titulo_publicacion}". Deseas continuar?`);
     if (!confirmed) {
       return;

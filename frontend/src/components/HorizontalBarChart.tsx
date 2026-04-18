@@ -35,6 +35,7 @@ export function HorizontalBarChart<T extends Record<string, unknown>>({
   rowHeight = 34,
   labelWidth = 180,
 }: HorizontalBarChartProps<T>) {
+  // Ajusta la altura al numero de filas para que rankings largos sigan siendo legibles.
   const chartHeight = Math.max(minHeight, data.length * rowHeight);
 
   return (

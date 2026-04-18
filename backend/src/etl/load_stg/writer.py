@@ -12,6 +12,7 @@ from etl.config import settings
 
 
 def normalize_col(colname: str) -> str:
+    # Normaliza cabeceras del Excel para crear columnas SQL estables.
     out = colname.strip().lower()
     rep = {"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n",
            " ": "_", "/": "_", "-": "_", "(": "", ")": "", "?": ""}
@@ -21,6 +22,8 @@ def normalize_col(colname: str) -> str:
 
 
 def ensure_table(conn, schema: str, table: str, columns: list[str]) -> None:
+    # Staging es flexible: si aparece una columna nueva en el Excel se anade
+    # como TEXT en lugar de rechazar la carga.
     conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
     conn.execute(
         f"""
@@ -85,6 +88,7 @@ def insert_dataframe(
         df = df[cols]
 
         cols_quoted = ",".join([f'"{c}"' for c in cols])
+        # COPY es mucho mas eficiente que insertar fila a fila para cargas amplias.
         csv_buf = df.to_csv(index=False, header=False)
         with conn.cursor() as cur:
             with cur.copy(
@@ -96,6 +100,7 @@ def insert_dataframe(
 
 def load_staging(dataframes: Dict[str, pd.DataFrame], source_file: str, load_audit_id: int | None = None) -> None:
     """Persistir todas las hojas en sus tablas stg.<domain>."""
+    # El nombre de hoja se usa como nombre de tabla staging para mantener trazabilidad.
     for sheet_name, df in dataframes.items():
         dest_schema = "stg"
         dest_table = sheet_name.lower()

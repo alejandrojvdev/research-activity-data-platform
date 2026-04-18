@@ -21,6 +21,7 @@ import { formatDate, formatText } from "../utils/formatters";
 const PIE_COLORS = CHART_PALETTE;
 
 export function EngagementPage() {
+  // Une divulgacion y formacion porque en backend y frontend se presentan como un bloque.
   const [data, setData] = useState<EngagementSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 

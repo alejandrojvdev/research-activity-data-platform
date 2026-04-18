@@ -16,6 +16,8 @@ class AssistantMessage(BaseModel):
 
 
 class AssistantChatRequest(BaseModel):
+    # El backend recibe el historial de mensajes y la pestana activa para
+    # contextualizar la generacion SQL y la recuperacion RAG.
     messages: list[AssistantMessage] = Field(min_length=1)
     active_tab: str | None = None
     top_k: int | None = Field(default=None, ge=1, le=20)

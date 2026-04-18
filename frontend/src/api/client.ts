@@ -1,5 +1,7 @@
 import type { ManualImportSheet, UploadResult } from "../components/importTypes";
 
+// Este archivo concentra los contratos TypeScript y las llamadas fetch que
+// comparten todas las paginas y componentes del frontend.
 export type NamedCount = {
   total: number;
 };
@@ -288,6 +290,7 @@ export type AssistantStatusResponse = {
 };
 
 async function getJson<T>(path: string): Promise<T> {
+  // Wrapper minimo para homogeneizar manejo de errores en GET sencillos.
   const response = await fetch(path);
   if (!response.ok) {
     throw new Error(`Fallo al cargar ${path}`);
@@ -350,6 +353,7 @@ export async function sendAssistantMessage(payload: {
   active_tab: string;
   top_k?: number;
 }): Promise<AssistantChatResponse> {
+  // El chat envia el historial completo visible para permitir respuestas multi-turno.
   const response = await fetch("/api/assistant/chat", {
     method: "POST",
     headers: {
@@ -378,6 +382,7 @@ export async function reindexAssistant() {
 }
 
 export async function submitExcelUpload(body: FormData): Promise<UploadResult> {
+  // El backend espera multipart/form-data con el fichero original.
   const response = await fetch("/api/uploads/excel", {
     method: "POST",
     body,
@@ -392,6 +397,7 @@ export async function submitManualImport(payload: {
   sheet: string;
   values: Record<string, string>;
 }): Promise<UploadResult> {
+  // La carga manual usa el mismo pipeline ETL que Excel, pero enviando JSON.
   const response = await fetch("/api/uploads/manual", {
     method: "POST",
     headers: {

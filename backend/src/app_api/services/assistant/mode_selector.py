@@ -51,6 +51,8 @@ HYBRID_PATTERNS = (
 
 
 def select_assistant_mode(question: str) -> AssistantMode:
+    # Heuristica ligera: decide si la pregunta pide agregacion SQL, recuperacion
+    # semantica o una combinacion de ambas.
     lowered = question.strip().lower()
     has_sql = any(re.search(pattern, lowered) for pattern in SQL_PATTERNS)
     has_rag = any(re.search(pattern, lowered) for pattern in RAG_PATTERNS)

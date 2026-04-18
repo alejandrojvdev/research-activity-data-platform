@@ -28,6 +28,7 @@ class LoadSummary:
     per_sheet: dict[str, int]
 
 
+# --- Helpers basicos de normalizacion y parseo de valores ---
 def _norm(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", str(text))
     without_accents = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -112,6 +113,7 @@ def _parse_positive_int(raw: str) -> int | None:
     return parsed
 
 
+# --- Normalizacion de personas, aliases y heuristicas de deduplicacion ---
 def _clean_person_fragment(value: str) -> str:
     text = unicodedata.normalize("NFKC", str(value))
     text = re.sub(r"\bM\s*\.?\s*[ªA]\b", " MARIA ", text, flags=re.IGNORECASE)
@@ -295,6 +297,7 @@ def _split_people(raw: str) -> list[str]:
 
 
 def _build_person_cache(conn) -> dict[str, int]:
+    # El cache evita consultar la misma persona repetidamente durante una carga.
     cache: dict[str, int] = {}
     cur = conn.execute("SELECT id, nombre FROM core.personal_investigacion")
     for row in cur.fetchall():
@@ -329,6 +332,8 @@ def _register_person_alias(conn, person_id: int, alias_original: str) -> None:
 
 
 def _merge_existing_personal_duplicates(conn) -> None:
+    # Antes de cargar nuevos datos se consolidan duplicados exactos ya presentes
+    # en core para simplificar el catalogo de personas.
     cur = conn.execute("SELECT id, nombre FROM core.personal_investigacion ORDER BY id")
     by_key: dict[str, list[int]] = {}
     for row in cur.fetchall():
@@ -348,6 +353,8 @@ def _merge_existing_personal_duplicates(conn) -> None:
 
 
 def _ensure_personal_unique_constraint(conn) -> None:
+    # Este bloque crea la infraestructura minima para deduplicacion y aliases
+    # incluso si la base se inicializo con una version antigua del esquema.
     conn.execute(
         """
         DO $$
@@ -435,6 +442,8 @@ def _ensure_personal_unique_constraint(conn) -> None:
 
 
 def _get_or_create_personal(conn, cache: dict[str, int], nombre: str) -> int:
+    # Toda entidad relacionada con personas pasa por aqui para reutilizar IDs
+    # existentes y registrar variantes de nombre como aliases.
     canonical_name = _canonical_person_name(nombre)
     key = _person_key(nombre)
     if not key:
@@ -474,6 +483,8 @@ def _merge_person_records(conn, canonical_id: int, duplicate_id: int) -> None:
     if canonical_id == duplicate_id:
         return
 
+    # Cada tabla puente se recompone moviendo primero las relaciones y borrando
+    # despues las del duplicado, evitando perder enlaces de negocio.
     bridges = [
         ("core.personal_publicacion", "id_publicacion"),
         ("core.personal_informe", "id_informe"),
@@ -513,6 +524,8 @@ def _merge_person_records(conn, canonical_id: int, duplicate_id: int) -> None:
 
 
 def refresh_person_duplicate_candidates(conn) -> int:
+    # Los candidatos se recalculan desde cero para que el panel de revision
+    # siempre refleje el estado actual del catalogo de personas.
     _ensure_personal_unique_constraint(conn)
     conn.execute("DELETE FROM core.personal_duplicate_candidate WHERE status = 'pending'")
 
@@ -560,6 +573,7 @@ def refresh_person_duplicate_candidates(conn) -> int:
         if cur.fetchone():
             inserted += 1
 
+    # El resto de candidatos compara pares de personas ya consolidadas.
     for left, right in combinations(people, 2):
         left_id = int(left["id"])
         right_id = int(right["id"])
@@ -624,6 +638,8 @@ def merge_person_duplicate_candidate(conn, candidate_id: int, keep_person_id: in
     if keep_person_id not in {int(person_a), int(person_b)}:
         raise ValueError("La persona seleccionada para conservar no coincide con el candidato.")
 
+    # Se conserva explicitamente una persona y se absorben relaciones y aliases
+    # de la otra para que el frontend tenga control manual del merge.
     duplicate_id = int(person_b) if keep_person_id == int(person_a) else int(person_a)
     _merge_person_records(conn, keep_person_id, duplicate_id)
     conn.execute(
@@ -657,6 +673,7 @@ def reject_person_duplicate_candidate(conn, candidate_id: int) -> None:
 
 
 def keep_manual_identity_candidate(conn, candidate_id: int) -> None:
+    # Para identidades incompletas, "keep" solo marca el candidato como revisado.
     cur = conn.execute(
         """
         UPDATE core.personal_duplicate_candidate
@@ -674,6 +691,8 @@ def keep_manual_identity_candidate(conn, candidate_id: int) -> None:
 
 
 def discard_manual_identity_candidate(conn, candidate_id: int) -> None:
+    # Este caso elimina del catalogo una identidad demasiado pobre para
+    # conservarse como persona independiente.
     cur = conn.execute(
         """
         SELECT id_personal_a
@@ -721,6 +740,7 @@ def _get_or_create_editorial(conn, cache: dict[str, int], nombre: str) -> int:
     return editorial_id
 
 
+# --- Busqueda de registros existentes para evitar duplicados en core ---
 def _fetch_existing_id(conn, sql: str, params: tuple[Any, ...]) -> int | None:
     cur = conn.execute(sql, params)
     row = cur.fetchone()
@@ -914,6 +934,7 @@ def _find_existing_registro_marca(
     )
 
 
+# --- Insercion por dominio de negocio ---
 def _insert_publicaciones(conn, df: pd.DataFrame, person_cache: dict[str, int], editorial_cache: dict[str, int]) -> int:
     if df.empty:
         return 0
@@ -1163,6 +1184,8 @@ def _insert_propiedad(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> i
             )
 
         marca_nacional = _value(row, c_marca)
+        # Algunas filas de propiedad generan tambien un registro secundario en
+        # registro_marca para explotar ese subdominio por separado.
         if marca_nacional or "marca" in tipo.lower():
             if _find_existing_registro_marca(conn, fecha_con, tipo, nombre, marca_nacional or None) is None:
                 conn.execute(
@@ -1442,6 +1465,8 @@ def _is_core_ready(conn) -> bool:
 
 
 def _ensure_core_initialized(conn) -> None:
+    # La API y el ETL pueden arrancar sobre una BD vacia; en ese caso se
+    # ejecutan los scripts SQL de inicializacion antes de insertar datos.
     if _is_core_ready(conn):
         return
 
@@ -1462,6 +1487,8 @@ def _ensure_core_initialized(conn) -> None:
 
 
 def _ensure_core_optional_columns(conn) -> None:
+    # Ajustes evolutivos del esquema para mantener compatibilidad con datos
+    # antiguos sin exigir una migracion formal previa.
     conn.execute(
         """
         ALTER TABLE core.informe
@@ -1554,6 +1581,8 @@ def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
     per_sheet: dict[str, int] = {}
 
     with psycopg.connect(settings.db_dsn, row_factory=dict_row, autocommit=True) as conn:
+        # La orquestacion central prepara el esquema, consolida personas y
+        # procesa cada dominio en un orden estable.
         _ensure_core_initialized(conn)
         _ensure_core_optional_columns(conn)
         _ensure_personal_unique_constraint(conn)

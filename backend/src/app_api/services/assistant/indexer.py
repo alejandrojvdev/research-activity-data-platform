@@ -25,11 +25,13 @@ def _rows(cur: psycopg.Cursor) -> list[dict]:
 
 
 def _append_documents(target: list[IndexDocument], rows: Iterable[dict], builder) -> None:
+    # Factor comun para recorrer cada dominio y generar documentos homogeneos.
     for row in rows:
         target.append(builder(row))
 
 
 def build_assistant_documents(conn: psycopg.Connection) -> list[IndexDocument]:
+    # Recorre el esquema core y construye el corpus semantico completo del asistente.
     documents: list[IndexDocument] = []
 
     _append_documents(

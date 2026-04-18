@@ -21,6 +21,7 @@ import { formatDate, formatText, truncate } from "../utils/formatters";
 const PIE_COLORS = CHART_PALETTE;
 
 export function PropertyPage() {
+  // Combina patentes/software y registros de marca, que comparten dominio en la UI.
   const [data, setData] = useState<PropertySummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 

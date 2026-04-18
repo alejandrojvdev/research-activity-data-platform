@@ -15,6 +15,8 @@ DEFAULT_AI_INDEX_DIR = PROJECT_ROOT / "data" / "ai_index"
 
 @dataclass(frozen=True)
 class Settings:
+    # Se prioriza DATABASE_URL; si no existe se construye desde POSTGRES_* para
+    # que funcione igual en local y dentro de Docker Compose.
     db_dsn: str = os.getenv(
         "DATABASE_URL",
         f"postgresql://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}"

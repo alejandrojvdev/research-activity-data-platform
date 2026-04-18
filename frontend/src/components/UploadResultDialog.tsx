@@ -29,6 +29,8 @@ export function UploadResultDialog({
   errorDetail,
   onClose,
 }: UploadResultDialogProps) {
+  // Agrupa incidencias por hoja para que el usuario vea rapidamente donde se
+  // rechazo informacion durante la carga.
   const issuesBySheet = useMemo(() => groupIssuesBySheet(result?.issues ?? []), [result]);
 
   if (!open) {

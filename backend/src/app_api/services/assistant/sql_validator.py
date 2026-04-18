@@ -51,6 +51,8 @@ def validate_select_sql(
     default_limit: int,
     max_limit: int,
 ) -> ValidatedSQL:
+    # Esta validacion convierte SQL generado por LLM en algo ejecutable y seguro
+    # dentro de un subconjunto muy controlado del esquema core.
     cleaned = _strip_code_fences(sql)
     if not cleaned:
         raise SQLValidationError("La consulta generada esta vacia.")
@@ -95,6 +97,7 @@ def validate_select_sql(
         final_sql = cleaned
         final_limit = limit_value
     else:
+        # Si el modelo no acota resultados, el backend lo hace por defecto.
         final_limit = default_limit
         final_sql = f"{cleaned}\nLIMIT {default_limit}"
 

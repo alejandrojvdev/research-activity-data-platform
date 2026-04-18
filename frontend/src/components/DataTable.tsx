@@ -14,6 +14,7 @@ type DataTableProps<T> = {
 };
 
 export function DataTable<T>({ title, rows, columns, actions }: DataTableProps<T>) {
+  // Tabla generica usada por todas las pestanas para no repetir markup base.
   return (
     <article className="card table-card full-span">
       <div className="card-heading">

@@ -18,6 +18,7 @@ class IndexDocument:
     tab: str
 
     def metadata(self) -> dict[str, str]:
+        # La metadata es lo que luego usa Chroma para filtrar por tipo o pestana.
         return {
             "source_type": self.source_type,
             "table": self.table,
@@ -45,6 +46,7 @@ def _make_doc_id(source_type: str, table: str, record_id: str | None) -> str:
 
 
 def build_publication_document(row: Mapping[str, Any]) -> IndexDocument:
+    # Cada builder traduce una fila SQL a un fragmento textual legible por embeddings.
     record_id = str(row["id"])
     label = _compact(row.get("titulo_publicacion")) or f"Publicacion {record_id}"
     content = _join_non_empty(
@@ -323,6 +325,8 @@ def build_thesis_document(row: Mapping[str, Any]) -> IndexDocument:
 
 
 def build_schema_index_documents() -> list[IndexDocument]:
+    # Los documentos de esquema ayudan al asistente cuando la pregunta es mas
+    # conceptual que estrictamente orientada a registros concretos.
     documents: list[IndexDocument] = []
     for item in build_schema_documents():
         record_id = item["table"]

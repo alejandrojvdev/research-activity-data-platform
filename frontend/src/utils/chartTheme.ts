@@ -1,3 +1,4 @@
+// Paleta centralizada para mantener coherencia visual entre todas las pestanas.
 export const CHART_PRIMARY = "#0d4f93";
 export const CHART_SECONDARY = "#1d7f88";
 export const CHART_TERTIARY = "#d18a2f";

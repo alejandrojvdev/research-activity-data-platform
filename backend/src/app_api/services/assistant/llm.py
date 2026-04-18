@@ -48,6 +48,7 @@ class OpenAIBackendClient:
         return self._client
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        # Los embeddings se envian en lotes para reducir latencia y llamadas.
         client = self._get_client()
         vectors: list[list[float]] = []
         batch_size = 64
@@ -67,6 +68,8 @@ class OpenAIBackendClient:
         default_limit: int,
         max_limit: int,
     ) -> SQLGenerationResult:
+        # Aqui el LLM no ejecuta nada: solo propone una consulta que luego pasa
+        # por el validador SQL del backend.
         payload = self._chat_json(
             system_message=(
                 "Eres un planificador SQL para PostgreSQL. Devuelves SOLO JSON valido. "
@@ -104,6 +107,8 @@ class OpenAIBackendClient:
         schema_context: str,
         warnings: list[str],
     ) -> AnswerSynthesisResult:
+        # La respuesta final solo se apoya en evidencia estructurada: SQL,
+        # documentos recuperados y catalogo del esquema.
         payload = self._chat_json(
             system_message=(
                 "Eres un asistente analitico para datos de investigacion. "
@@ -139,6 +144,7 @@ class OpenAIBackendClient:
         return AnswerSynthesisResult(answer=answer, suggested_followups=suggested[:4], warnings=extra_warnings)
 
     def _chat_json(self, *, system_message: str, user_message: str) -> dict[str, Any]:
+        # Se fuerza salida JSON para simplificar parseo y control del contrato.
         client = self._get_client()
         response = client.chat.completions.create(
             model=self.chat_model,

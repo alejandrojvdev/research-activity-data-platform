@@ -13,10 +13,14 @@ router = APIRouter(prefix="/insights", tags=["insights"])
 
 
 def _rows(cur: psycopg.Cursor) -> list[dict]:
+    # Los endpoints devuelven JSON listo para frontend; se trabaja siempre
+    # con listas de diccionarios para mantener el formato homogeno.
     return [dict(row) for row in cur.fetchall()]
 
 
 def _divulgacion_columns(conn: psycopg.Connection) -> tuple[str | None, str | None]:
+    # Hay compatibilidad con versiones previas donde solo existia un campo
+    # para impacto/ambito. Esta deteccion evita romper instalaciones antiguas.
     columns = {
         row["column_name"]
         for row in _rows(
@@ -42,6 +46,8 @@ def _divulgacion_columns(conn: psycopg.Connection) -> tuple[str | None, str | No
 def _build_people_activity(
     conn: psycopg.Connection,
 ) -> list[dict[str, int | str]]:
+    # Este agregado base se reutiliza para la pestana de autores y sintetiza
+    # toda la actividad de cada persona en los principales dominios de core.
     return _rows(
         conn.execute(
             """
@@ -96,6 +102,7 @@ def _build_people_activity(
 def publications_summary(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, object]:
+    # El frontend consume un unico payload con metricas, graficos y tabla.
     metrics = dict(
         conn.execute(
             """
@@ -199,6 +206,8 @@ def publications_summary(
 def people_summary(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, object]:
+    # Parte de un agregado comun y despues calcula metricas derivadas en Python
+    # para no repetir subconsultas costosas varias veces.
     rows = _build_people_activity(conn)
     total_people = len(rows)
     with_publications = sum(1 for row in rows if int(row["publications"]) > 0)
@@ -485,6 +494,7 @@ def reports_summary(
 def engagement_summary(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, object]:
+    # Esta vista agrega dos dominios distintos porque en la UI comparten pestana.
     impact_column, scope_column = _divulgacion_columns(conn)
     impact_expr = f"{impact_column}" if impact_column else "NULL::TEXT"
     scope_expr = f"{scope_column}" if scope_column else "NULL::TEXT"

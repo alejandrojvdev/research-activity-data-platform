@@ -22,6 +22,7 @@ class PersistentAssistantIndex:
         self._client = chromadb.PersistentClient(path=str(self.index_dir))
 
     def get_status(self) -> dict[str, Any]:
+        # Parte del estado se persiste en JSON para poder consultarlo sin rehacer el indice.
         stored: dict[str, Any] = {}
         if self.status_path.exists():
             stored = json.loads(self.status_path.read_text(encoding="utf-8"))
@@ -40,6 +41,8 @@ class PersistentAssistantIndex:
         return self.count() > 0
 
     def rebuild(self, documents: list[IndexDocument], embeddings: list[list[float]]) -> dict[str, Any]:
+        # La reconstruccion borra y vuelve a crear la coleccion para mantener
+        # consistencia entre documentos, embeddings y metadata.
         try:
             self._client.delete_collection(self.collection_name)
         except Exception:
@@ -74,6 +77,8 @@ class PersistentAssistantIndex:
         if not self.is_ready():
             return []
 
+        # Se recuperan por separado filas reales y documentos de esquema para
+        # poder mezclar contexto concreto con contexto conceptual.
         collection = self._client.get_collection(self.collection_name)
         row_results = collection.query(
             query_embeddings=[query_embedding],
@@ -90,6 +95,7 @@ class PersistentAssistantIndex:
         schema_sources = self._to_ranked_sources(schema_results)
 
         if active_tab:
+            # La pestana activa actua como sesgo suave, no como filtro duro.
             for candidate in candidates:
                 if candidate["tab"] == active_tab:
                     candidate["score"] += 0.08

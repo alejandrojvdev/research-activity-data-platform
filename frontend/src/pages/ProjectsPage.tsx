@@ -17,6 +17,7 @@ import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { formatDate, formatText } from "../utils/formatters";
 
 export function ProjectsPage() {
+  // Vista de proyectos: actividad, financiadores y detalle tabular.
   const [data, setData] = useState<ProjectsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 

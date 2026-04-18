@@ -15,6 +15,7 @@ type DuplicateReviewPageProps = {
 };
 
 export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPageProps) {
+  // Pantalla alternativa centrada solo en la revision manual de duplicados.
   const [duplicates, setDuplicates] = useState<DuplicateAuthorCandidate[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,6 +78,7 @@ export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPagePro
   }
 
   async function handleRecomputeDuplicates() {
+    // Fuerza el recalculo de candidatos sin necesidad de relanzar una carga ETL.
     setLoading(true);
     try {
       const duplicateCandidates = await recomputeDuplicateAuthorCandidates();

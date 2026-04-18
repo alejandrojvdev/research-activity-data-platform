@@ -47,6 +47,8 @@ def _candidate_rows(cur: psycopg.Cursor) -> list[DuplicateCandidateRow]:
 def list_duplicate_candidates(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> list[DuplicateCandidateRow]:
+    # El frontend necesita contexto extra para decidir fusiones, por eso aqui
+    # se acompana cada candidato con el volumen de contribuciones de cada autor.
     cur = conn.execute(
         """
         WITH person_activity AS (
@@ -111,6 +113,7 @@ def list_duplicate_candidates(
 def recompute_duplicate_candidates(
     conn: psycopg.Connection = Depends(get_connection),
 ) -> list[DuplicateCandidateRow]:
+    # Reutiliza la logica del ETL para recomputar candidatos sin reimportar datos.
     refresh_person_duplicate_candidates(conn)
     cur = conn.execute(
         """
@@ -178,6 +181,8 @@ def merge_duplicate_candidate(
     payload: MergeDuplicateRequest,
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, str]:
+    # La fusion real vive en load_core.loader porque debe mover relaciones
+    # entre tablas puente y aliases de forma coherente.
     try:
         merge_person_duplicate_candidate(conn, candidate_id, payload.keep_person_id)
     except ValueError as exc:
@@ -191,6 +196,7 @@ def reject_duplicate_candidate(
     payload: RejectDuplicateRequest,
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, str]:
+    # Rechazar no borra el candidato: lo marca como resuelto para trazabilidad.
     try:
         reject_person_duplicate_candidate(conn, candidate_id)
         if payload.note:
@@ -212,6 +218,7 @@ def keep_identity_candidate(
     candidate_id: int,
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, str]:
+    # Caso especial para nombres incompletos: se conservan como validos.
     try:
         keep_manual_identity_candidate(conn, candidate_id)
     except ValueError as exc:
@@ -224,6 +231,7 @@ def discard_identity_candidate(
     candidate_id: int,
     conn: psycopg.Connection = Depends(get_connection),
 ) -> dict[str, str]:
+    # Caso especial para nombres incompletos: se descartan del catalogo de personas.
     try:
         discard_manual_identity_candidate(conn, candidate_id)
     except ValueError as exc:

@@ -27,6 +27,7 @@ type AuthorsPageProps = {
 };
 
 export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
+  // Esta pestana mezcla analitica de personas con mantenimiento de duplicados.
   const [data, setData] = useState<PeopleSummary | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateAuthorCandidate[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
   async function loadDashboard(cancelledRef?: { cancelled: boolean }) {
     setLoading(true);
     try {
+      // Se cargan en paralelo summary y candidatos porque ambos se muestran juntos.
       const [summary, duplicateCandidates] = await Promise.all([
         fetchPeopleSummary(),
         fetchDuplicateAuthorCandidates(),
@@ -94,6 +96,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
   }
 
   async function handleRecomputeDuplicates() {
+    // Recalcula candidatos y refresca la vision analitica de la pestana.
     setLoading(true);
     try {
       const duplicateCandidates = await recomputeDuplicateAuthorCandidates();

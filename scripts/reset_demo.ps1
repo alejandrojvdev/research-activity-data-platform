@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Script de reseteo pensado para demos reproducibles.
 function Test-LocalComposeImage {
     param(
         [Parameter(Mandatory = $true)]
@@ -80,6 +81,7 @@ for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
 }
 
 if ($LoadSample) {
+    # Recarga el Excel de muestra para dejar el dashboard con datos.
     Write-Host "Cargando datos de ejemplo desde $SampleFile ..." -ForegroundColor Cyan
     & docker compose exec api python /app/scripts/etl_run.py --file $SampleFile
     if ($LASTEXITCODE -ne 0) {

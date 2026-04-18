@@ -14,6 +14,7 @@ import { PublicationsPage } from "./pages/PublicationsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { ThesesPage } from "./pages/ThesesPage";
 
+// Las pestanas son el mapa principal de dominios del dashboard.
 const TABS = [
   "Publicaciones",
   "Autores",
@@ -36,6 +37,7 @@ function getCurrentView(): AppView {
 }
 
 function redirectToDashboard() {
+  // La app usa el hash como navegacion ligera en lugar de un router completo.
   const dashboardUrl = new URL("index.html#dashboard", window.location.href);
   window.location.assign(dashboardUrl.toString());
 }
@@ -49,6 +51,7 @@ function redirectToLogin() {
 function LoginScreen() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // La pantalla de login actual es visual; no hay autenticacion real.
     redirectToDashboard();
   }
 
@@ -184,6 +187,8 @@ function DashboardScreen() {
 
       <main className="dashboard-content">
         <div className="dashboard-surface">
+          {/* Cada pagina consume su propio endpoint summary y se vuelve a montar
+              cuando refreshToken cambia tras una importacion. */}
           {activeTab === "Publicaciones" ? (
             <PublicationsPage key={`publications-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} />
           ) : null}
@@ -234,6 +239,7 @@ export function App() {
 
   useEffect(() => {
     function syncView() {
+      // Mantiene React sincronizado con cambios manuales del hash en la URL.
       setView(getCurrentView());
     }
 

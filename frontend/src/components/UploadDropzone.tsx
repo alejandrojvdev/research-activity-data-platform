@@ -10,6 +10,7 @@ type UploadDropzoneProps = {
 };
 
 export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
+  // Encapsula el flujo de subida de fichero y el estado visible al usuario.
   const [dialogOpen, setDialogOpen] = useState(false);
   const [phase, setPhase] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [status, setStatus] = useState<string>("Arrastra un Excel o haz clic para cargarlo");
@@ -23,6 +24,7 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
       return;
     }
 
+    // Se envia el fichero original para que el backend pueda auditarlo y leerlo.
     const body = new FormData();
     body.append("file", file);
 

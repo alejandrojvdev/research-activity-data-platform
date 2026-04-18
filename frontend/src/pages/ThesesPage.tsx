@@ -22,6 +22,7 @@ import { formatDate, truncate } from "../utils/formatters";
 const PIE_COLORS = CHART_PALETTE;
 
 export function ThesesPage() {
+  // Vista de TFEs orientada a cronologia, tipologia y direccion academica.
   const [data, setData] = useState<ThesesSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 

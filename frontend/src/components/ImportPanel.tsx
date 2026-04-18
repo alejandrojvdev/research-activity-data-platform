@@ -9,6 +9,7 @@ type ImportPanelProps = {
 };
 
 export function ImportPanel({ onUploadComplete }: ImportPanelProps) {
+  // Punto de entrada unico para los dos modos de ingestion del sistema.
   const [manualModalOpen, setManualModalOpen] = useState(false);
 
   return (

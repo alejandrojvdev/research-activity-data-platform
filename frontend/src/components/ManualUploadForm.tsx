@@ -22,6 +22,8 @@ export function ManualUploadForm({
   layout = "panel",
   showHeader = true,
 }: ManualUploadFormProps) {
+  // El formulario se genera desde metadata del backend para mantenerse alineado
+  // con las hojas Excel soportadas por el ETL.
   const [sheets, setSheets] = useState<ManualImportSheet[]>([]);
   const [selectedSheetName, setSelectedSheetName] = useState("");
   const [formValues, setFormValues] = useState<Record<string, string>>({});
@@ -72,6 +74,7 @@ export function ManualUploadForm({
   const selectedSheet = sheets.find((sheet) => sheet.name === selectedSheetName) ?? null;
 
   const handleSheetChange = (sheetName: string) => {
+    // Cambiar de hoja reinicia los valores al contrato de ese dominio.
     const nextSheet = sheets.find((sheet) => sheet.name === sheetName);
     setSelectedSheetName(sheetName);
     setFormValues(nextSheet ? blankValues(nextSheet.fields) : {});
@@ -83,6 +86,7 @@ export function ManualUploadForm({
       return;
     }
 
+    // El dialogo refleja el mismo resumen de incidencias que una carga Excel.
     setDialogOpen(true);
     setPhase("uploading");
     setResult(null);

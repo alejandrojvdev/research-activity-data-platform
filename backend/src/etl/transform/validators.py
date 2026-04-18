@@ -21,6 +21,7 @@ class ValidationIssue:
     message: str
 
 
+# --- Utilidades genericas para encontrar columnas y detectar valores vacios ---
 def _norm(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", str(text))
     without_accents = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -52,6 +53,8 @@ def _add_required_issues(
     label: str,
     aliases: list[str],
 ) -> str | None:
+    # Si falta una columna obligatoria se marca con fila 0 para que la hoja
+    # completa quede descartada al cargar en core.
     col = _find_col(df, aliases)
     if col is None:
         issues.append(ValidationIssue(sheet, 0, label, "Columna obligatoria ausente"))
@@ -121,6 +124,7 @@ def _add_date_order_issues(
     start_label: str | None = None,
     end_label: str | None = None,
 ) -> None:
+    # La validacion de orden solo se aplica cuando ambas fechas son parseables.
     start_col = _find_col(df, start_aliases)
     end_col = _find_col(df, end_aliases)
     if start_col is None or end_col is None:
@@ -187,6 +191,7 @@ def _add_duplicate_issues(
     aliases: list[str],
     label: str,
 ) -> None:
+    # Solo detecta duplicados dentro de la hoja actual, no contra datos ya en core.
     col = _find_col(df, aliases)
     if col is None:
         return
@@ -337,6 +342,8 @@ def filter_valid_rows(df_map: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.Dat
     filtered: dict[str, pd.DataFrame] = {}
     for sheet, df in df_map.items():
         if sheet in drop_all_sheet:
+            # Se mantiene la hoja vacia para que el resumen del upload siga
+            # reflejando su existencia aunque no inserte nada en core.
             filtered[sheet] = df.iloc[0:0].copy()
             continue
         rejected = rejected_by_sheet.get(sheet, set())

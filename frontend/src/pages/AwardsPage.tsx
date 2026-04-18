@@ -22,6 +22,7 @@ import { formatText } from "../utils/formatters";
 const PIE_COLORS = CHART_PALETTE;
 
 export function AwardsPage() {
+  // Vista de premios centrada en recurrencia por ano, tipo y personas reconocidas.
   const [data, setData] = useState<AwardsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
