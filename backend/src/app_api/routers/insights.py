@@ -59,12 +59,14 @@ def _build_people_activity(
               COALESCE(rep.reports, 0)::INTEGER AS reports,
               COALESCE(prop.properties, 0)::INTEGER AS properties,
               COALESCE(aw.awards, 0)::INTEGER AS awards,
+              COALESCE(th.theses, 0)::INTEGER AS theses,
               (
                 COALESCE(pub.publications, 0) +
                 COALESCE(proj.projects, 0) +
                 COALESCE(rep.reports, 0) +
                 COALESCE(prop.properties, 0) +
-                COALESCE(aw.awards, 0)
+                COALESCE(aw.awards, 0) +
+                COALESCE(th.theses, 0)
               )::INTEGER AS total_contributions
             FROM core.personal_investigacion pi
             LEFT JOIN (
@@ -92,6 +94,11 @@ def _build_people_activity(
               FROM core.personal_premio
               GROUP BY id_personal
             ) aw ON aw.id_personal = pi.id
+            LEFT JOIN (
+              SELECT id_personal, COUNT(*)::INTEGER AS theses
+              FROM core.personal_proyecto_fin_estudios
+              GROUP BY id_personal
+            ) th ON th.id_personal = pi.id
             ORDER BY total_contributions DESC, pi.nombre ASC
             """
         )
@@ -215,6 +222,7 @@ def people_summary(
     with_reports = sum(1 for row in rows if int(row["reports"]) > 0)
     with_properties = sum(1 for row in rows if int(row["properties"]) > 0)
     with_awards = sum(1 for row in rows if int(row["awards"]) > 0)
+    with_theses = sum(1 for row in rows if int(row["theses"]) > 0)
 
     active_domains_counter = Counter(
         sum(
@@ -225,6 +233,7 @@ def people_summary(
                 int(row["reports"]),
                 int(row["properties"]),
                 int(row["awards"]),
+                int(row["theses"]),
             )
             if value > 0
         )
@@ -238,6 +247,7 @@ def people_summary(
         "with_reports": with_reports,
         "with_properties": with_properties,
         "with_awards": with_awards,
+        "with_theses": with_theses,
         "multi_domain_people": sum(total for domains, total in active_domains_counter.items() if domains >= 2),
     }
     domain_presence = [
@@ -246,6 +256,7 @@ def people_summary(
         {"domain": "Informes", "people": with_reports},
         {"domain": "Patentes y marcas", "people": with_properties},
         {"domain": "Premios", "people": with_awards},
+        {"domain": "TFEs dirigidos", "people": with_theses},
     ]
     domain_mix = [
         {"active_domains": active_domains, "total_people": people_count}
@@ -718,10 +729,12 @@ def theses_summary(
         conn.execute(
             """
             SELECT
-              COUNT(*)::INTEGER AS total_theses,
-              COUNT(DISTINCT tipo_proyecto)::INTEGER AS thesis_types,
-              (COUNT(DISTINCT director) FILTER (WHERE director IS NOT NULL))::INTEGER AS directors
-            FROM core.proyecto_fin_estudios
+              COUNT(DISTINCT pfe.id)::INTEGER AS total_theses,
+              COUNT(DISTINCT pfe.tipo_proyecto)::INTEGER AS thesis_types,
+              COUNT(DISTINCT ppfe.id_personal)::INTEGER AS directors
+            FROM core.proyecto_fin_estudios pfe
+            LEFT JOIN core.personal_proyecto_fin_estudios ppfe
+              ON ppfe.id_proyecto_fin_estudios = pfe.id
             """
         ).fetchone()
     )
@@ -749,10 +762,11 @@ def theses_summary(
     director_stats = _rows(
         conn.execute(
             """
-            SELECT director, COUNT(*)::INTEGER AS total
-            FROM core.proyecto_fin_estudios
-            GROUP BY director
-            ORDER BY total DESC, director ASC
+            SELECT pi.nombre AS director, COUNT(DISTINCT ppfe.id_proyecto_fin_estudios)::INTEGER AS total
+            FROM core.personal_proyecto_fin_estudios ppfe
+            JOIN core.personal_investigacion pi ON pi.id = ppfe.id_personal
+            GROUP BY pi.nombre
+            ORDER BY total DESC, pi.nombre ASC
             LIMIT 10
             """
         )
@@ -761,17 +775,21 @@ def theses_summary(
         conn.execute(
             """
             SELECT
-              id,
-              titulo,
-              tipo_proyecto,
-              autor,
-              fecha_publicacion,
-              fecha_defensa,
-              director,
-              tutor,
-              descripcion
-            FROM core.proyecto_fin_estudios
-            ORDER BY fecha_defensa DESC NULLS LAST, titulo ASC
+              pfe.id,
+              pfe.titulo,
+              pfe.tipo_proyecto,
+              pfe.autor,
+              pfe.fecha_publicacion,
+              pfe.fecha_defensa,
+              COALESCE(STRING_AGG(DISTINCT pi.nombre, ', ' ORDER BY pi.nombre), pfe.director) AS director,
+              pfe.tutor,
+              pfe.descripcion
+            FROM core.proyecto_fin_estudios pfe
+            LEFT JOIN core.personal_proyecto_fin_estudios ppfe
+              ON ppfe.id_proyecto_fin_estudios = pfe.id
+            LEFT JOIN core.personal_investigacion pi ON pi.id = ppfe.id_personal
+            GROUP BY pfe.id
+            ORDER BY pfe.fecha_defensa DESC NULLS LAST, pfe.titulo ASC
             """
         )
     )

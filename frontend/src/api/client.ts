@@ -45,6 +45,7 @@ export type PersonRow = {
   reports: number;
   properties: number;
   awards: number;
+  theses: number;
   total_contributions: number;
 };
 
@@ -56,6 +57,7 @@ export type PeopleSummary = {
     with_reports: number;
     with_properties: number;
     with_awards: number;
+    with_theses: number;
     multi_domain_people: number;
   };
   domain_presence: Array<{ domain: string; people: number }>;

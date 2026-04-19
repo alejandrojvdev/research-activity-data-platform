@@ -7,7 +7,14 @@ import psycopg
 from psycopg.rows import dict_row
 
 from etl.config import settings
-from etl.load_core.loader import refresh_person_duplicate_candidates
+from etl.load_core.loader import (
+    _backfill_pfe_directors,
+    _build_person_cache,
+    _ensure_core_optional_columns,
+    _ensure_personal_unique_constraint,
+    _merge_existing_personal_duplicates,
+    refresh_person_duplicate_candidates,
+)
 
 
 def get_connection() -> Iterator[psycopg.Connection]:
@@ -37,36 +44,11 @@ def ensure_dashboard_indexes() -> None:
         if not row or not row["ready"]:
             return
 
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_personal_publicacion_id_personal
-            ON core.personal_publicacion (id_personal)
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_personal_informe_id_personal
-            ON core.personal_informe (id_personal)
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_personal_proyecto_id_personal
-            ON core.personal_proyecto (id_personal)
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_personal_propiedad_id_personal
-            ON core.personal_propiedad (id_personal)
-            """
-        )
-        conn.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_personal_premio_id_personal
-            ON core.personal_premio (id_personal)
-            """
-        )
+        _ensure_core_optional_columns(conn)
+        _ensure_personal_unique_constraint(conn)
+        _merge_existing_personal_duplicates(conn)
+        person_cache = _build_person_cache(conn)
+        _backfill_pfe_directors(conn, person_cache)
         # Se recalculan candidatos al arrancar para que la revision manual de
         # duplicados siempre parta del estado actual de core.
         refresh_person_duplicate_candidates(conn)

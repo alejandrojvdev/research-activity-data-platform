@@ -26,6 +26,7 @@ TABLE_CATALOG: dict[str, TableCatalog] = {
             "Se relaciona con informes via core.personal_informe",
             "Se relaciona con propiedades via core.personal_propiedad",
             "Se relaciona con premios via core.personal_premio",
+            "Se relaciona con direccion de TFEs via core.personal_proyecto_fin_estudios",
         ),
     ),
     "core.personal_alias": TableCatalog(
@@ -170,9 +171,17 @@ TABLE_CATALOG: dict[str, TableCatalog] = {
         name="core.proyecto_fin_estudios",
         label="TFEs",
         ui_tabs=("TFEs",),
-        description="Trabajos y proyectos fin de estudios con autor, tutor, director, fechas y descripcion.",
+        description="Trabajos y proyectos fin de estudios con autor, tutor, director textual heredado, fechas y descripcion.",
         important_columns=("id", "titulo", "tipo_proyecto", "fecha_publicacion", "fecha_defensa", "autor", "tutor", "director", "descripcion"),
-        relationships=("Dominio independiente de TFEs mostrado en la pestana TFEs",),
+        relationships=("Directores relacionados via core.personal_proyecto_fin_estudios",),
+    ),
+    "core.personal_proyecto_fin_estudios": TableCatalog(
+        name="core.personal_proyecto_fin_estudios",
+        label="Relacion personas-TFEs dirigidos",
+        ui_tabs=("TFEs", "Autores"),
+        description="Tabla puente entre TFEs y personal investigador para modelar la direccion academica.",
+        important_columns=("id_proyecto_fin_estudios", "id_personal"),
+        relationships=("Une core.proyecto_fin_estudios con core.personal_investigacion",),
     ),
     "core.actividad_formacion": TableCatalog(
         name="core.actividad_formacion",
@@ -203,6 +212,7 @@ UI_TAB_TO_TABLES: dict[str, tuple[str, ...]] = {
         "core.personal_informe",
         "core.personal_propiedad",
         "core.personal_premio",
+        "core.personal_proyecto_fin_estudios",
     ),
     "Proyectos": ("core.proyecto", "core.personal_proyecto", "core.personal_investigacion"),
     "Patentes y marcas": (
@@ -214,13 +224,13 @@ UI_TAB_TO_TABLES: dict[str, tuple[str, ...]] = {
     "Informes": ("core.informe", "core.personal_informe", "core.personal_investigacion"),
     "Divulgacion y formacion": ("core.actividad_divulgacion", "core.actividad_formacion"),
     "Premios": ("core.premio", "core.personal_premio", "core.personal_investigacion"),
-    "TFEs": ("core.proyecto_fin_estudios",),
+    "TFEs": ("core.proyecto_fin_estudios", "core.personal_proyecto_fin_estudios", "core.personal_investigacion"),
 }
 
 KEYWORD_TO_TABLES: dict[str, tuple[str, ...]] = {
     "publica": ("core.publicacion", "core.personal_publicacion", "core.personal_investigacion", "core.editorial"),
-    "autor": ("core.personal_investigacion", "core.personal_publicacion", "core.personal_proyecto", "core.personal_informe", "core.personal_propiedad", "core.personal_premio"),
-    "persona": ("core.personal_investigacion", "core.personal_publicacion", "core.personal_proyecto", "core.personal_informe", "core.personal_propiedad", "core.personal_premio"),
+    "autor": ("core.personal_investigacion", "core.personal_publicacion", "core.personal_proyecto", "core.personal_informe", "core.personal_propiedad", "core.personal_premio", "core.personal_proyecto_fin_estudios"),
+    "persona": ("core.personal_investigacion", "core.personal_publicacion", "core.personal_proyecto", "core.personal_informe", "core.personal_propiedad", "core.personal_premio", "core.personal_proyecto_fin_estudios"),
     "proyecto": ("core.proyecto", "core.personal_proyecto", "core.personal_investigacion"),
     "financia": ("core.proyecto",),
     "informe": ("core.informe", "core.personal_informe", "core.personal_investigacion"),
@@ -231,8 +241,8 @@ KEYWORD_TO_TABLES: dict[str, tuple[str, ...]] = {
     "divulg": ("core.actividad_divulgacion",),
     "formaci": ("core.actividad_formacion",),
     "actividad": ("core.actividad_divulgacion", "core.actividad_formacion"),
-    "tfe": ("core.proyecto_fin_estudios",),
-    "tesis": ("core.proyecto_fin_estudios",),
+    "tfe": ("core.proyecto_fin_estudios", "core.personal_proyecto_fin_estudios", "core.personal_investigacion"),
+    "tesis": ("core.proyecto_fin_estudios", "core.personal_proyecto_fin_estudios", "core.personal_investigacion"),
 }
 
 

@@ -491,6 +491,7 @@ def _merge_person_records(conn, canonical_id: int, duplicate_id: int) -> None:
         ("core.personal_proyecto", "codigo_proyecto"),
         ("core.personal_propiedad", "id_propiedad"),
         ("core.personal_premio", "id_premio"),
+        ("core.personal_proyecto_fin_estudios", "id_proyecto_fin_estudios"),
     ]
 
     for table_name, owner_col in bridges:
@@ -851,6 +852,33 @@ def _find_existing_pfe(
         """,
         (titulo, tipo_proyecto, fecha_publicacion, fecha_defensa, autor),
     )
+
+
+def _upsert_pfe_directors(conn, person_cache: dict[str, int], pfe_id: int, raw_director: str) -> None:
+    for nombre in _split_people(raw_director):
+        person_id = _get_or_create_personal(conn, person_cache, nombre)
+        conn.execute(
+            """
+            INSERT INTO core.personal_proyecto_fin_estudios (id_proyecto_fin_estudios, id_personal)
+            VALUES (%s, %s)
+            ON CONFLICT DO NOTHING
+            """,
+            (pfe_id, person_id),
+        )
+
+
+def _backfill_pfe_directors(conn, person_cache: dict[str, int]) -> None:
+    cur = conn.execute(
+        """
+        SELECT id, director
+        FROM core.proyecto_fin_estudios
+        WHERE director IS NOT NULL
+          AND BTRIM(director) <> ''
+        ORDER BY id ASC
+        """
+    )
+    for row in cur.fetchall():
+        _upsert_pfe_directors(conn, person_cache, int(row["id"]), str(row["director"]))
 
 
 def _find_existing_formacion(
@@ -1295,7 +1323,7 @@ def _insert_premios(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> int
     return inserted
 
 
-def _insert_pfe(conn, df: pd.DataFrame) -> int:
+def _insert_pfe(conn, df: pd.DataFrame, person_cache: dict[str, int]) -> int:
     if df.empty:
         return 0
     inserted = 0
@@ -1318,13 +1346,15 @@ def _insert_pfe(conn, df: pd.DataFrame) -> int:
         fecha_def = _parse_date(_value(row, c_fecha_def))
         if fecha_pub is not None and fecha_def is not None and fecha_def < fecha_pub:
             continue
-        if _find_existing_pfe(conn, titulo, tipo, fecha_pub, fecha_def, autor) is None:
-            conn.execute(
+        pfe_id = _find_existing_pfe(conn, titulo, tipo, fecha_pub, fecha_def, autor)
+        if pfe_id is None:
+            cur = conn.execute(
                 """
                 INSERT INTO core.proyecto_fin_estudios (
                     titulo, tipo_proyecto, fecha_publicacion, fecha_defensa, autor, tutor, director, descripcion
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
                 """,
                 (
                     titulo,
@@ -1337,7 +1367,9 @@ def _insert_pfe(conn, df: pd.DataFrame) -> int:
                     _value(row, c_info) or None,
                 ),
             )
+            pfe_id = int(cur.fetchone()["id"])
             inserted += 1
+        _upsert_pfe_directors(conn, person_cache, pfe_id, _value(row, c_director))
     return inserted
 
 
@@ -1573,6 +1605,21 @@ def _ensure_core_optional_columns(conn) -> None:
         ON core.personal_premio (id_personal)
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS core.personal_proyecto_fin_estudios (
+          id_proyecto_fin_estudios BIGINT NOT NULL REFERENCES core.proyecto_fin_estudios(id) ON DELETE CASCADE,
+          id_personal BIGINT NOT NULL REFERENCES core.personal_investigacion(id) ON DELETE CASCADE,
+          PRIMARY KEY (id_proyecto_fin_estudios, id_personal)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_personal_proyecto_fin_estudios_id_personal
+        ON core.personal_proyecto_fin_estudios (id_personal)
+        """
+    )
 
 
 def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
@@ -1588,6 +1635,7 @@ def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
         _ensure_personal_unique_constraint(conn)
         _merge_existing_personal_duplicates(conn)
         person_cache = _build_person_cache(conn)
+        _backfill_pfe_directors(conn, person_cache)
         per_sheet["PUBLICACIONES"] = _insert_publicaciones(
             conn,
             _sheet_rows(dataframes.get("PUBLICACIONES")),
@@ -1617,6 +1665,7 @@ def load_core(dataframes: dict[str, pd.DataFrame]) -> LoadSummary:
         per_sheet["PROYECTOS_FIN_ESTUDIOS"] = _insert_pfe(
             conn,
             _sheet_rows(dataframes.get("PROYECTOS_FIN_ESTUDIOS")),
+            person_cache,
         )
         per_sheet["ACTIVIDADES_FORMACION"] = _insert_formacion(
             conn,

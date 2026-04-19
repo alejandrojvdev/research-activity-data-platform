@@ -153,6 +153,31 @@ def test_loader_maps_legacy_divulgacion_scope_column_to_tipo_impacto():
     assert divulgacion_params[4] is None
 
 
+def test_loader_links_tfe_directors_with_personal_investigacion():
+    conn = FakeConn()
+
+    _insert_pfe(
+        conn,
+        pd.DataFrame(
+            [
+                {
+                    "titulo*": "TFE 2",
+                    "tipo_proyecto*": "TFM",
+                    "autor*": "Autor 2",
+                    "director": "Ana Perez y Luis Gomez",
+                }
+            ]
+        ),
+        person_cache={},
+    )
+
+    bridge_inserts = [params for sql, params in conn.calls if "INSERT INTO core.personal_proyecto_fin_estudios" in sql]
+
+    assert len(bridge_inserts) == 2
+    assert bridge_inserts[0] == (1, 2)
+    assert bridge_inserts[1] == (1, 3)
+
+
 def test_loader_skips_inserting_rows_that_already_exist_in_core():
     conn = ExistingRowConn(
         [
@@ -209,6 +234,7 @@ def test_loader_skips_inserting_rows_that_already_exist_in_core():
         pd.DataFrame(
             [{"titulo*": "TFE 1", "tipo_proyecto*": "TFG", "autor*": "Autor 1", "fecha_publicacion": "2024-01-01"}]
         ),
+        person_cache={},
     )
     _insert_formacion(
         conn,

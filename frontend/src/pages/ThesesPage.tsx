@@ -63,7 +63,7 @@ export function ThesesPage() {
         items={[
           { label: "Trabajos", value: data?.metrics.total_theses },
           { label: "Tipos", value: data?.metrics.thesis_types },
-          { label: "Direcciones", value: data?.metrics.directors },
+          { label: "Directores", value: data?.metrics.directors },
         ]}
       />
 
@@ -116,7 +116,7 @@ export function ThesesPage() {
 
         <article className="card chart-card full-span">
           <div className="card-heading">
-            <h2>Direcciones mas frecuentes</h2>
+            <h2>Directores mas frecuentes</h2>
           </div>
           <HorizontalBarChart
             data={data?.director_stats ?? []}

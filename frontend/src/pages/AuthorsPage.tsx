@@ -182,6 +182,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
           { key: "reports", label: "Informes", render: (row) => row.reports },
           { key: "property", label: "Patentes y marcas", render: (row) => row.properties },
           { key: "awards", label: "Premios", render: (row) => row.awards },
+          { key: "theses", label: "TFEs dirigidos", render: (row) => row.theses },
           { key: "total", label: "Total", render: (row) => row.total_contributions },
         ]}
       />

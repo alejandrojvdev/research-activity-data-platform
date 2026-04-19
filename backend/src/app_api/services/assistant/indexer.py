@@ -48,12 +48,14 @@ def build_assistant_documents(conn: psycopg.Connection) -> list[IndexDocument]:
                   COALESCE(rep.reports, 0)::INTEGER AS reports,
                   COALESCE(prop.properties, 0)::INTEGER AS properties,
                   COALESCE(aw.awards, 0)::INTEGER AS awards,
+                  COALESCE(th.theses, 0)::INTEGER AS theses,
                   (
                     COALESCE(pub.publications, 0) +
                     COALESCE(proj.projects, 0) +
                     COALESCE(rep.reports, 0) +
                     COALESCE(prop.properties, 0) +
-                    COALESCE(aw.awards, 0)
+                    COALESCE(aw.awards, 0) +
+                    COALESCE(th.theses, 0)
                   )::INTEGER AS total_contributions
                 FROM core.personal_investigacion pi
                 LEFT JOIN core.personal_alias pa ON pa.id_personal = pi.id
@@ -82,7 +84,12 @@ def build_assistant_documents(conn: psycopg.Connection) -> list[IndexDocument]:
                   FROM core.personal_premio
                   GROUP BY id_personal
                 ) aw ON aw.id_personal = pi.id
-                GROUP BY pi.id, pub.publications, proj.projects, rep.reports, prop.properties, aw.awards
+                LEFT JOIN (
+                  SELECT id_personal, COUNT(*)::INTEGER AS theses
+                  FROM core.personal_proyecto_fin_estudios
+                  GROUP BY id_personal
+                ) th ON th.id_personal = pi.id
+                GROUP BY pi.id, pub.publications, proj.projects, rep.reports, prop.properties, aw.awards, th.theses
                 """
             )
         ),
@@ -268,16 +275,20 @@ def build_assistant_documents(conn: psycopg.Connection) -> list[IndexDocument]:
             conn.execute(
                 """
                 SELECT
-                  id,
-                  titulo,
-                  tipo_proyecto,
-                  fecha_publicacion,
-                  fecha_defensa,
-                  autor,
-                  tutor,
-                  director,
-                  descripcion
-                FROM core.proyecto_fin_estudios
+                  pfe.id,
+                  pfe.titulo,
+                  pfe.tipo_proyecto,
+                  pfe.fecha_publicacion,
+                  pfe.fecha_defensa,
+                  pfe.autor,
+                  pfe.tutor,
+                  COALESCE(STRING_AGG(DISTINCT pi.nombre, ', ' ORDER BY pi.nombre), pfe.director) AS director,
+                  pfe.descripcion
+                FROM core.proyecto_fin_estudios pfe
+                LEFT JOIN core.personal_proyecto_fin_estudios ppfe
+                  ON ppfe.id_proyecto_fin_estudios = pfe.id
+                LEFT JOIN core.personal_investigacion pi ON pi.id = ppfe.id_personal
+                GROUP BY pfe.id
                 """
             )
         ),

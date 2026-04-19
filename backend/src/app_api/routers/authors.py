@@ -59,7 +59,8 @@ def list_duplicate_candidates(
               COALESCE(proj.projects, 0) +
               COALESCE(rep.reports, 0) +
               COALESCE(prop.properties, 0) +
-              COALESCE(aw.awards, 0)
+              COALESCE(aw.awards, 0) +
+              COALESCE(th.theses, 0)
             )::INTEGER AS total_contributions
           FROM core.personal_investigacion pi
           LEFT JOIN (
@@ -87,6 +88,11 @@ def list_duplicate_candidates(
             FROM core.personal_premio
             GROUP BY id_personal
           ) aw ON aw.id_personal = pi.id
+          LEFT JOIN (
+            SELECT id_personal, COUNT(*)::INTEGER AS theses
+            FROM core.personal_proyecto_fin_estudios
+            GROUP BY id_personal
+          ) th ON th.id_personal = pi.id
         )
         SELECT
           c.id,
@@ -125,7 +131,8 @@ def recompute_duplicate_candidates(
               COALESCE(proj.projects, 0) +
               COALESCE(rep.reports, 0) +
               COALESCE(prop.properties, 0) +
-              COALESCE(aw.awards, 0)
+              COALESCE(aw.awards, 0) +
+              COALESCE(th.theses, 0)
             )::INTEGER AS total_contributions
           FROM core.personal_investigacion pi
           LEFT JOIN (
@@ -153,6 +160,11 @@ def recompute_duplicate_candidates(
             FROM core.personal_premio
             GROUP BY id_personal
           ) aw ON aw.id_personal = pi.id
+          LEFT JOIN (
+            SELECT id_personal, COUNT(*)::INTEGER AS theses
+            FROM core.personal_proyecto_fin_estudios
+            GROUP BY id_personal
+          ) th ON th.id_personal = pi.id
         )
         SELECT
           c.id,

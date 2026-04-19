@@ -152,6 +152,7 @@ def build_person_document(row: Mapping[str, Any]) -> IndexDocument:
             f"Informes: {_compact(row.get('reports'))}",
             f"Propiedades: {_compact(row.get('properties'))}",
             f"Premios: {_compact(row.get('awards'))}",
+            f"TFEs dirigidos: {_compact(row.get('theses'))}",
             f"Contribuciones totales: {_compact(row.get('total_contributions'))}",
         ]
     )
