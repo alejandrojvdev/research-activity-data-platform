@@ -145,6 +145,7 @@ export function ManualUploadForm({
             {selectedSheet.fields.map((field) => {
               const fieldId = `manual-${selectedSheet.name}-${field.column}`;
               const isTextarea = field.input_type === "textarea";
+              const hasOptions = (field.options?.length ?? 0) > 0;
 
               return (
                 <label key={field.column} className={`manual-field ${isTextarea ? "full-span" : ""}`} htmlFor={fieldId}>
@@ -152,7 +153,27 @@ export function ManualUploadForm({
                     {field.label}
                     {field.required ? <em>Obligatorio</em> : null}
                   </span>
-                  {isTextarea ? (
+                  {hasOptions ? (
+                    <select
+                      id={fieldId}
+                      className="manual-input"
+                      value={formValues[field.column] ?? ""}
+                      required={field.required}
+                      onChange={(event) =>
+                        setFormValues((current) => ({
+                          ...current,
+                          [field.column]: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">{field.required ? "Selecciona una opcion" : "Sin especificar"}</option>
+                      {field.options?.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : isTextarea ? (
                     <textarea
                       id={fieldId}
                       className="manual-input manual-textarea"
@@ -170,6 +191,7 @@ export function ManualUploadForm({
                       id={fieldId}
                       className="manual-input"
                       type={field.input_type}
+                      min={field.input_type === "number" ? (field.min_value ?? undefined) : undefined}
                       value={formValues[field.column] ?? ""}
                       required={field.required}
                       onChange={(event) =>

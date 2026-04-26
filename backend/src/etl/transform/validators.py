@@ -105,6 +105,9 @@ def _add_positive_number_issues(
             issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor numerico invalido"))
             continue
         value = float(parsed)
+        if value < 0:
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor no puede ser negativo"))
+            continue
         if allow_zero:
             valid = value >= 0
             rule = ">= 0"
@@ -113,6 +116,39 @@ def _add_positive_number_issues(
             rule = "> 0"
         if not valid:
             issues.append(ValidationIssue(sheet, int(idx) + 2, col, f"Valor fuera de rango ({rule})"))
+
+
+def _add_positive_integer_issues(
+    issues: list[ValidationIssue],
+    df: pd.DataFrame,
+    sheet: str,
+    aliases: list[str],
+    allow_range: bool = False,
+) -> None:
+    col = _find_col(df, aliases)
+    if col is None:
+        return
+    for idx, raw in df[col].items():
+        if _is_empty(raw):
+            continue
+        text = str(raw).strip().replace("\u2013", "-").replace("\u2014", "-")
+        if text.startswith("-"):
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor no puede ser negativo"))
+            continue
+        if allow_range and "-" in text:
+            parts = [part.strip() for part in text.split("-")]
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                start = int(parts[0])
+                end = int(parts[1])
+                if start > 0 and end >= start:
+                    continue
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Rango numerico invalido"))
+            continue
+        if not text.isdigit():
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor entero invalido"))
+            continue
+        if int(text) <= 0:
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor fuera de rango (> 0)"))
 
 
 def _add_date_order_issues(
@@ -206,6 +242,7 @@ def _validate_publicaciones(df: pd.DataFrame, issues: list[ValidationIssue]) -> 
     _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo publicacion", "titulo_publicacion*"])
     _add_required_issues(issues, df, sheet, "Tipo publicacion", ["tipo publicacion", "tipo", "tipo_publicacion*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
+    _add_positive_integer_issues(issues, df, sheet, ["num paginas", "numero paginas", "num_paginas", "paginas"], allow_range=True)
     _add_non_empty_if_present_issues(issues, df, sheet, ["nipo", "isbn", "doi"])
 
 

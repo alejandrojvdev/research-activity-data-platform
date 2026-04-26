@@ -12,6 +12,8 @@ import {
 import {
   fetchDuplicateAuthorCandidates,
   fetchPeopleSummary,
+  discardIncompleteAuthorCandidate,
+  keepIncompleteAuthorCandidate,
   mergeDuplicateAuthorCandidate,
   recomputeDuplicateAuthorCandidates,
   rejectDuplicateAuthorCandidate,
@@ -90,6 +92,30 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
       await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo descartar el duplicado");
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
+  async function handleKeepIncomplete(candidateId: number) {
+    setReviewBusyId(candidateId);
+    try {
+      await keepIncompleteAuthorCandidate(candidateId);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo conservar el autor");
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
+  async function handleDiscardIncomplete(candidateId: number) {
+    setReviewBusyId(candidateId);
+    try {
+      await discardIncompleteAuthorCandidate(candidateId);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo eliminar el autor");
     } finally {
       setReviewBusyId(null);
     }
@@ -235,7 +261,26 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
               label: "Acciones",
               render: (row) => (
                 <div className="duplicate-actions">
-                  {row.id_personal_b !== null ? (
+                  {row.id_personal_b === null ? (
+                    <>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={reviewBusyId === row.id}
+                        onClick={() => void handleKeepIncomplete(row.id)}
+                      >
+                        Conservar
+                      </button>
+                      <button
+                        className="danger-button"
+                        type="button"
+                        disabled={reviewBusyId === row.id}
+                        onClick={() => void handleDiscardIncomplete(row.id)}
+                      >
+                        Eliminar
+                      </button>
+                    </>
+                  ) : (
                     <button
                       className="secondary-button"
                       type="button"
@@ -244,7 +289,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
                     >
                       Conservar A
                     </button>
-                  ) : null}
+                  )}
                   {row.id_personal_b !== null ? (
                     <button
                       className="secondary-button"
@@ -255,14 +300,16 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
                       Conservar B
                     </button>
                   ) : null}
-                  <button
-                    className={row.id_personal_b === null ? "secondary-button" : "danger-button"}
-                    type="button"
-                    disabled={reviewBusyId === row.id}
-                    onClick={() => void handleReject(row.id)}
-                  >
-                    {row.id_personal_b === null ? "Marcar revisado" : "Descartar"}
-                  </button>
+                  {row.id_personal_b !== null ? (
+                    <button
+                      className="danger-button"
+                      type="button"
+                      disabled={reviewBusyId === row.id}
+                      onClick={() => void handleReject(row.id)}
+                    >
+                      Descartar
+                    </button>
+                  ) : null}
                 </div>
               ),
             },

@@ -69,7 +69,7 @@ def insert_dataframe(
         df.insert(
             0,
             "carga_timestamp",
-            dt.datetime.utcnow().isoformat(sep=" ", timespec="seconds"),
+            dt.datetime.now().isoformat(sep=" ", timespec="seconds"),
         )
         df.insert(0, "load_audit_id", load_audit_id)
 

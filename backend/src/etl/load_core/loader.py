@@ -524,6 +524,23 @@ def _merge_person_records(conn, canonical_id: int, duplicate_id: int) -> None:
     conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (duplicate_id,))
 
 
+def _delete_person_record(conn, person_id: int) -> None:
+    bridges = [
+        "core.personal_publicacion",
+        "core.personal_informe",
+        "core.personal_proyecto",
+        "core.personal_propiedad",
+        "core.personal_premio",
+        "core.personal_proyecto_fin_estudios",
+    ]
+
+    for table_name in bridges:
+        conn.execute(f"DELETE FROM {table_name} WHERE id_personal = %s", (person_id,))
+
+    conn.execute("DELETE FROM core.personal_alias WHERE id_personal = %s", (person_id,))
+    conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (person_id,))
+
+
 def refresh_person_duplicate_candidates(conn) -> int:
     # Los candidatos se recalculan desde cero para que el panel de revision
     # siempre refleje el estado actual del catalogo de personas.
@@ -719,7 +736,7 @@ def discard_manual_identity_candidate(conn, candidate_id: int) -> None:
         (candidate_id,),
     )
     if person_id is not None:
-        conn.execute("DELETE FROM core.personal_investigacion WHERE id = %s", (person_id,))
+        _delete_person_record(conn, int(person_id))
     refresh_person_duplicate_candidates(conn)
 
 

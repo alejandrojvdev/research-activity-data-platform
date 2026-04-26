@@ -1,11 +1,32 @@
 from __future__ import annotations
 
+from etl.load_core import loader as loader_module
 from etl.load_core.loader import (
     _canonical_person_name,
     _duplicate_candidate_reason,
     _requires_manual_identity_review,
     _split_people,
+    discard_manual_identity_candidate,
 )
+
+
+class FakeCursor:
+    def __init__(self, row: dict[str, int] | None = None):
+        self._row = row
+
+    def fetchone(self):
+        return self._row
+
+
+class ManualIdentityConn:
+    def __init__(self):
+        self.calls: list[tuple[str, tuple]] = []
+
+    def execute(self, sql, params=()):
+        self.calls.append((sql, params))
+        if "SELECT id_personal_a" in sql:
+            return FakeCursor({"id_personal_a": 42})
+        return FakeCursor()
 
 
 def test_split_people_keeps_comma_separated_full_names_as_multiple_authors():
@@ -94,3 +115,19 @@ def test_duplicate_candidate_reason_boosts_missing_second_surname_case():
 def test_requires_manual_identity_review_for_single_token_author():
     assert _requires_manual_identity_review("Belén") is True
     assert _requires_manual_identity_review("Belén Ruiz") is False
+
+
+def test_discard_manual_identity_candidate_removes_person_and_relations(monkeypatch):
+    conn = ManualIdentityConn()
+    monkeypatch.setattr(loader_module, "refresh_person_duplicate_candidates", lambda conn: 0)
+
+    discard_manual_identity_candidate(conn, 7)
+
+    delete_calls = [sql for sql, _ in conn.calls if sql.lstrip().startswith("DELETE FROM")]
+    assert any("DELETE FROM core.personal_publicacion" in sql for sql in delete_calls)
+    assert any("DELETE FROM core.personal_informe" in sql for sql in delete_calls)
+    assert any("DELETE FROM core.personal_proyecto" in sql for sql in delete_calls)
+    assert any("DELETE FROM core.personal_propiedad" in sql for sql in delete_calls)
+    assert any("DELETE FROM core.personal_premio" in sql for sql in delete_calls)
+    assert any("DELETE FROM core.personal_proyecto_fin_estudios" in sql for sql in delete_calls)
+    assert "DELETE FROM core.personal_investigacion WHERE id = %s" in delete_calls[-1]

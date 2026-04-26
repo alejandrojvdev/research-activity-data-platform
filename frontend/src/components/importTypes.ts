@@ -29,6 +29,8 @@ export type ManualImportField = {
   required: boolean;
   input_type: "text" | "number" | "date" | "textarea";
   help_text?: string | null;
+  min_value?: number | null;
+  options?: string[];
 };
 
 export type ManualImportSheet = {

@@ -462,6 +462,6 @@ export async function discardIncompleteAuthorCandidate(candidateId: number): Pro
     method: "POST",
   });
   if (!response.ok) {
-    throw new Error("No se pudo descartar el autor");
+    throw new Error("No se pudo eliminar el autor");
   }
 }

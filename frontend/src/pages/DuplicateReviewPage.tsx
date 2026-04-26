@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
 import {
+  discardIncompleteAuthorCandidate,
   fetchDuplicateAuthorCandidates,
+  keepIncompleteAuthorCandidate,
   mergeDuplicateAuthorCandidate,
   recomputeDuplicateAuthorCandidates,
   rejectDuplicateAuthorCandidate,
@@ -77,6 +79,30 @@ export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPagePro
     }
   }
 
+  async function handleKeepIncomplete(candidateId: number) {
+    setReviewBusyId(candidateId);
+    try {
+      await keepIncompleteAuthorCandidate(candidateId);
+      await loadDuplicates();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo conservar el autor");
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
+  async function handleDiscardIncomplete(candidateId: number) {
+    setReviewBusyId(candidateId);
+    try {
+      await discardIncompleteAuthorCandidate(candidateId);
+      await loadDuplicates();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo eliminar el autor");
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
   async function handleRecomputeDuplicates() {
     // Fuerza el recalculo de candidatos sin necesidad de relanzar una carga ETL.
     setLoading(true);
@@ -141,7 +167,26 @@ export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPagePro
             label: "Acciones",
             render: (row) => (
               <div className="duplicate-actions">
-                {row.id_personal_b !== null ? (
+                {row.id_personal_b === null ? (
+                  <>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={reviewBusyId === row.id}
+                      onClick={() => void handleKeepIncomplete(row.id)}
+                    >
+                      Conservar
+                    </button>
+                    <button
+                      className="danger-button"
+                      type="button"
+                      disabled={reviewBusyId === row.id}
+                      onClick={() => void handleDiscardIncomplete(row.id)}
+                    >
+                      Eliminar
+                    </button>
+                  </>
+                ) : (
                   <button
                     className="secondary-button"
                     type="button"
@@ -150,7 +195,7 @@ export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPagePro
                   >
                     Conservar A
                   </button>
-                ) : null}
+                )}
                 {row.id_personal_b !== null ? (
                   <button
                     className="secondary-button"
@@ -161,14 +206,16 @@ export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPagePro
                     Conservar B
                   </button>
                 ) : null}
-                <button
-                  className={row.id_personal_b === null ? "secondary-button" : "danger-button"}
-                  type="button"
-                  disabled={reviewBusyId === row.id}
-                  onClick={() => void handleReject(row.id)}
-                >
-                  {row.id_personal_b === null ? "Marcar revisado" : "Descartar"}
-                </button>
+                {row.id_personal_b !== null ? (
+                  <button
+                    className="danger-button"
+                    type="button"
+                    disabled={reviewBusyId === row.id}
+                    onClick={() => void handleReject(row.id)}
+                  >
+                    Descartar
+                  </button>
+                ) : null}
               </div>
             ),
           },
