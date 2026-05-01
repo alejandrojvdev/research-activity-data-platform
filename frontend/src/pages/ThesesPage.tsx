@@ -8,6 +8,7 @@ import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { formatPercent, latestYear, percentValue, yearSpanLabel } from "../utils/dashboardMetrics";
 import { formatDate, truncate } from "../utils/formatters";
 
 export function ThesesPage() {
@@ -38,6 +39,12 @@ export function ThesesPage() {
     };
   }, []);
 
+  const totalTheses = data?.metrics.total_theses ?? 0;
+  const defendedRows = (data?.rows ?? []).filter((row) => Boolean(row.fecha_defensa));
+  const directedRows = (data?.rows ?? []).filter((row) => Boolean(row.director?.trim()));
+  const mainType = data?.type_stats?.[0];
+  const latestDefenseYear = latestYear(data?.defense_years ?? []);
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
@@ -50,9 +57,50 @@ export function ThesesPage() {
 
       <MetricCards
         items={[
-          { label: "Trabajos", value: data?.metrics.total_theses },
-          { label: "Tipos", value: data?.metrics.thesis_types },
-          { label: "Directores", value: data?.metrics.directors },
+          {
+            label: "Trabajos",
+            value: totalTheses,
+            detail: yearSpanLabel(data?.defense_years ?? []),
+            icon: "book",
+            tone: "blue",
+          },
+          {
+            label: "Directores",
+            value: data?.metrics.directors,
+            detail: "Personas con dirección registrada",
+            icon: "users",
+            tone: "green",
+          },
+          {
+            label: "Dirección cubierta",
+            value: formatPercent(directedRows.length, totalTheses),
+            detail: `${directedRows.length} trabajos con director`,
+            icon: "shield",
+            tone: "cyan",
+            progress: percentValue(directedRows.length, totalTheses),
+          },
+          {
+            label: "Defensas fechadas",
+            value: formatPercent(defendedRows.length, totalTheses),
+            detail: `${defendedRows.length} registros con defensa`,
+            icon: "calendar",
+            tone: "violet",
+            progress: percentValue(defendedRows.length, totalTheses),
+          },
+          {
+            label: "Tipo dominante",
+            value: mainType?.total ?? "-",
+            detail: mainType?.tipo_proyecto ?? "Sin datos",
+            icon: "layers",
+            tone: "amber",
+          },
+          {
+            label: "Última defensa",
+            value: latestDefenseYear ?? "-",
+            detail: `${data?.metrics.thesis_types ?? 0} tipos de trabajo`,
+            icon: "activity",
+            tone: "slate",
+          },
         ]}
       />
 
@@ -60,7 +108,7 @@ export function ThesesPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Distribución por tipo"
-            description="Resume la composición de los TFEs por tipo de proyecto. La leyenda muestra el total registrado en cada categoría."
+            description="Resume la composición de los TFEs por tipo de proyecto."
           />
           <DonutChart data={data?.type_stats ?? []} nameKey="tipo_proyecto" valueKey="total" seriesName="TFEs" />
         </article>
@@ -68,7 +116,7 @@ export function ThesesPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Defensas por año"
-            description="Muestra la evolución anual de defensas. El eje horizontal indica el año y el eje vertical el número de defensas registradas."
+            description="Muestra la evolución anual de las defensas registradas."
           />
           <SimpleBarChart
             data={data?.defense_years ?? []}
@@ -84,7 +132,7 @@ export function ThesesPage() {
         <article className="card chart-card full-span">
           <ChartHeading
             title="Directores más frecuentes"
-            description="Ordena a los directores con más TFEs asociados. El eje horizontal muestra el total de trabajos y el eje vertical el director."
+            description="Identifica a los directores con más TFEs asociados."
           />
           <HorizontalBarChart
             data={data?.director_stats ?? []}

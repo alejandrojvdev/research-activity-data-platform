@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 
-import {
-  deletePublication,
-  fetchPublicationsSummary,
-  type Publication,
-  type PublicationsSummary,
-} from "../api/client";
+import { fetchPublicationsSummary, type PublicationsSummary } from "../api/client";
 import { ChartHeading } from "../components/ChartHeading";
 import { DataTable } from "../components/DataTable";
 import { DonutChart } from "../components/DonutChart";
@@ -13,6 +8,7 @@ import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_SECONDARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { formatDecimal, formatPercent, latestYear, percentValue, yearSpanLabel } from "../utils/dashboardMetrics";
 import { formatText } from "../utils/formatters";
 
 type PublicationsPageProps = {
@@ -20,11 +16,9 @@ type PublicationsPageProps = {
 };
 
 export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
-  // Vista de publicaciones: combina KPIs, gráficos y detalle eliminable.
+  // Vista de publicaciones: combina KPIs, gráficos y detalle tabular.
   const [data, setData] = useState<PublicationsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [selectedPublicationId, setSelectedPublicationId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,9 +31,6 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
         }
         setData(summary);
         setError(null);
-        if (selectedPublicationId !== null && !summary.rows.some((row) => row.id === selectedPublicationId)) {
-          setSelectedPublicationId(null);
-        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "No se pudieron cargar las publicaciones");
@@ -53,34 +44,18 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
     };
   }, [refreshToken]);
 
-  async function handleDelete(row: Publication) {
-    // La página fuerza recarga tras borrar para mantener métricas y tabla coherentes.
-    const confirmed = window.confirm(`Se eliminará la publicación "${row.titulo_publicacion}". ¿Deseas continuar?`);
-    if (!confirmed) {
-      return;
-    }
-
-    setDeletingId(row.id);
-    try {
-      await deletePublication(row.id);
-      const summary = await fetchPublicationsSummary();
-      setData(summary);
-      setSelectedPublicationId(null);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo eliminar la publicación");
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
   const rows = data?.rows ?? [];
   const metrics = data?.metrics;
-  const selectedRow = rows.find((row) => row.id === selectedPublicationId) ?? null;
   const publicationYearSeries = (data?.year_stats ?? []).map((entry) => ({
     ...entry,
     yearLabel: String(entry.year),
   }));
+  const totalPublications = metrics?.total_publications ?? 0;
+  const collaborativePublications = metrics?.collaborative_publications ?? 0;
+  const doiPublications = rows.filter((row) => Boolean(row.doi?.trim())).length;
+  const uniqueAuthors = metrics?.unique_authors ?? 0;
+  const averagePublicationsByAuthor = uniqueAuthors ? totalPublications / uniqueAuthors : 0;
+  const latestPublicationYear = latestYear(data?.year_stats ?? []);
 
   return (
     <section className="dashboard-page">
@@ -94,10 +69,50 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
 
       <MetricCards
         items={[
-          { label: "Publicaciones", value: metrics?.total_publications },
-          { label: "Tipos", value: metrics?.publication_types },
-          { label: "Autores implicados", value: metrics?.unique_authors },
-          { label: "Con coautoría", value: metrics?.collaborative_publications },
+          {
+            label: "Publicaciones",
+            value: totalPublications,
+            detail: yearSpanLabel(data?.year_stats ?? []),
+            icon: "book",
+            tone: "blue",
+          },
+          {
+            label: "Coautoría",
+            value: formatPercent(collaborativePublications, totalPublications),
+            detail: `${collaborativePublications} publicaciones colaborativas`,
+            icon: "link",
+            tone: "cyan",
+            progress: percentValue(collaborativePublications, totalPublications),
+          },
+          {
+            label: "Autores activos",
+            value: uniqueAuthors,
+            detail: `${formatDecimal(averagePublicationsByAuthor)} publicaciones por autor`,
+            icon: "users",
+            tone: "green",
+          },
+          {
+            label: "Cobertura DOI",
+            value: formatPercent(doiPublications, totalPublications),
+            detail: `${doiPublications} registros con DOI`,
+            icon: "shield",
+            tone: "violet",
+            progress: percentValue(doiPublications, totalPublications),
+          },
+          {
+            label: "Tipologías",
+            value: metrics?.publication_types,
+            detail: "Diversidad documental",
+            icon: "layers",
+            tone: "amber",
+          },
+          {
+            label: "Último año",
+            value: latestPublicationYear ?? "-",
+            detail: `${publicationYearSeries.length} años con producción`,
+            icon: "calendar",
+            tone: "slate",
+          },
         ]}
       />
 
@@ -105,7 +120,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
         <article className="card chart-card">
           <ChartHeading
             title="Distribución por tipo"
-            description="Muestra el peso de cada tipo de publicación dentro del total registrado. La leyenda permite comparar rápidamente categorías y volúmenes."
+            description="Resume la distribución de publicaciones por tipo documental."
           />
           <DonutChart
             data={data?.type_stats ?? []}
@@ -118,7 +133,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
         <article className="card chart-card">
           <ChartHeading
             title="Publicaciones por año"
-            description="Representa la evolución anual de publicaciones registradas. El eje horizontal indica el año y el eje vertical el número de publicaciones."
+            description="Muestra la evolución anual de las publicaciones registradas."
           />
           <SimpleBarChart
             data={publicationYearSeries}
@@ -134,7 +149,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
         <article className="card chart-card">
           <ChartHeading
             title="Autores más frecuentes"
-            description="Ordena los autores con más publicaciones asociadas. El eje horizontal muestra el total y el eje vertical identifica a cada autor."
+            description="Identifica a los autores con más publicaciones asociadas."
           />
           <HorizontalBarChart
             data={data?.author_stats ?? []}
@@ -152,7 +167,7 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
         <article className="card chart-card">
           <ChartHeading
             title="Coautorías más frecuentes"
-            description="Lista las parejas de coautoría con mayor número de publicaciones compartidas. Permite detectar colaboraciones recurrentes dentro del conjunto de datos."
+            description="Muestra las parejas de coautoría con más publicaciones compartidas."
           />
           <HorizontalBarChart
             data={data?.collaboration_stats ?? []}
@@ -171,33 +186,11 @@ export function PublicationsPage({ refreshToken = 0 }: PublicationsPageProps) {
       <DataTable
         title="Detalle de publicaciones"
         rows={rows}
-        actions={
-          <button
-            className="danger-button"
-            type="button"
-            disabled={!selectedRow || deletingId !== null}
-            onClick={() => {
-              if (selectedRow) {
-                void handleDelete(selectedRow);
-              }
-            }}
-          >
-            {deletingId !== null ? "Eliminando..." : "Eliminar registro seleccionado"}
-          </button>
-        }
         columns={[
           {
             key: "title",
             label: "Título",
-            render: (row) => (
-              <button
-                className={row.id === selectedPublicationId ? "row-selector active" : "row-selector"}
-                type="button"
-                onClick={() => setSelectedPublicationId((current) => (current === row.id ? null : row.id))}
-              >
-                {row.titulo_publicacion}
-              </button>
-            ),
+            render: (row) => row.titulo_publicacion,
           },
           { key: "type", label: "Tipo", render: (row) => row.tipo_publicacion },
           { key: "year", label: "Año", render: (row) => row.anio ?? "-" },

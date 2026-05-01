@@ -15,6 +15,8 @@ import {
   CHART_CURSOR_STYLE,
   CHART_GRID,
   CHART_LEGEND_STYLE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
   CHART_TOOLTIP_STYLE,
 } from "../utils/chartTheme";
 
@@ -86,7 +88,12 @@ export function SimpleBarChart<T extends Record<string, unknown>>({
               dy: 44,
             }}
           />
-          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={CHART_CURSOR_STYLE} />
+          <Tooltip
+            contentStyle={CHART_TOOLTIP_STYLE}
+            cursor={CHART_CURSOR_STYLE}
+            itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+            labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+          />
           <Legend verticalAlign="bottom" height={28} iconType="circle" wrapperStyle={CHART_LEGEND_STYLE} />
           <Bar dataKey={yKey} name={seriesName} fill={color} radius={[7, 7, 0, 0]} maxBarSize={48} />
         </BarChart>

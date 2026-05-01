@@ -16,6 +16,7 @@ import { DataTable } from "../components/DataTable";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { formatDecimal, formatPercent, percentValue } from "../utils/dashboardMetrics";
 
 type AuthorsPageProps = {
   refreshToken?: number;
@@ -135,6 +136,10 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
   const highConfidence = duplicates.filter((row) => row.score >= 0.94).length;
   const incompleteIdentity = duplicates.filter((row) => row.id_personal_b === null).length;
   const peopleWithActivity = (data?.rows ?? []).filter((row) => row.total_contributions > 0).length;
+  const totalPeople = data?.metrics.total_people ?? 0;
+  const multiDomainPeople = data?.metrics.multi_domain_people ?? 0;
+  const totalContributions = (data?.rows ?? []).reduce((acc, row) => acc + row.total_contributions, 0);
+  const averageContributions = peopleWithActivity ? totalContributions / peopleWithActivity : 0;
 
   return (
     <section className="dashboard-page">
@@ -149,9 +154,50 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
 
       <MetricCards
         items={[
-          { label: "Personas totales", value: data?.metrics.total_people },
-          { label: "Con actividad", value: peopleWithActivity },
-          { label: "Multidominio", value: data?.metrics.multi_domain_people },
+          {
+            label: "Personas",
+            value: totalPeople,
+            detail: "Catálogo investigador consolidado",
+            icon: "users",
+            tone: "blue",
+          },
+          {
+            label: "Con actividad",
+            value: formatPercent(peopleWithActivity, totalPeople),
+            detail: `${peopleWithActivity} personas con contribuciones`,
+            icon: "activity",
+            tone: "green",
+            progress: percentValue(peopleWithActivity, totalPeople),
+          },
+          {
+            label: "Multidominio",
+            value: formatPercent(multiDomainPeople, Math.max(peopleWithActivity, 1)),
+            detail: `${multiDomainPeople} perfiles transversales`,
+            icon: "layers",
+            tone: "cyan",
+            progress: percentValue(multiDomainPeople, Math.max(peopleWithActivity, 1)),
+          },
+          {
+            label: "Contribuciones",
+            value: totalContributions,
+            detail: `${formatDecimal(averageContributions)} por persona activa`,
+            icon: "chart",
+            tone: "violet",
+          },
+          {
+            label: "Duplicados",
+            value: duplicates.length,
+            detail: `${highConfidence} de alta confianza`,
+            icon: "shield",
+            tone: duplicates.length > 0 ? "amber" : "green",
+          },
+          {
+            label: "Identidad incompleta",
+            value: incompleteIdentity,
+            detail: "Registros que requieren revisión",
+            icon: "database",
+            tone: incompleteIdentity > 0 ? "red" : "slate",
+          },
         ]}
       />
 
@@ -159,7 +205,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
         <article className="card chart-card">
           <ChartHeading
             title="Presencia por dominio"
-            description="Compara cuántas personas tienen actividad en cada dominio de datos. El eje horizontal muestra el dominio y el eje vertical el número de personas."
+            description="Compara la presencia de personas investigadoras en cada dominio del conjunto de datos."
           />
           <SimpleBarChart
             data={data?.domain_presence ?? []}
@@ -178,7 +224,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
         <article className="card chart-card">
           <ChartHeading
             title="Cruce entre dominios"
-            description="Agrupa a las personas por el número de dominios en los que aparecen. Sirve para medir perfiles con actividad transversal."
+            description="Muestra cuántos dominios distintos concentran la actividad de las personas investigadoras."
           />
           <SimpleBarChart
             data={data?.domain_mix ?? []}

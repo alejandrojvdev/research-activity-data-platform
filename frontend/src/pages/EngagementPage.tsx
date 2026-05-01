@@ -7,6 +7,7 @@ import { DonutChart } from "../components/DonutChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { formatPercent, latestYear, percentValue } from "../utils/dashboardMetrics";
 import { formatDate, formatText } from "../utils/formatters";
 
 export function EngagementPage() {
@@ -37,6 +38,13 @@ export function EngagementPage() {
     };
   }, []);
 
+  const totalActivities = data?.metrics.total_activities ?? 0;
+  const outreachTotal = data?.metrics.outreach_total ?? 0;
+  const trainingTotal = data?.metrics.training_total ?? 0;
+  const organizationTotal = (data?.metrics.outreach_organizers ?? 0) + (data?.metrics.training_hosts ?? 0);
+  const latestOutreachYear = latestYear(data?.outreach_years ?? []);
+  const mainImpact = data?.outreach_impacts?.[0]?.tipo_impacto || data?.outreach_scopes?.[0]?.ambito_geografico || "-";
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
@@ -49,9 +57,50 @@ export function EngagementPage() {
 
       <MetricCards
         items={[
-          { label: "Divulgación", value: data?.metrics.outreach_total },
-          { label: "Formación", value: data?.metrics.training_total },
-          { label: "Organizadores", value: data?.metrics.outreach_organizers },
+          {
+            label: "Actividades",
+            value: totalActivities,
+            detail: "Divulgación y formación",
+            icon: "activity",
+            tone: "blue",
+          },
+          {
+            label: "Divulgación",
+            value: formatPercent(outreachTotal, totalActivities),
+            detail: `${outreachTotal} actividades`,
+            icon: "globe",
+            tone: "cyan",
+            progress: percentValue(outreachTotal, totalActivities),
+          },
+          {
+            label: "Formación",
+            value: formatPercent(trainingTotal, totalActivities),
+            detail: `${trainingTotal} actividades`,
+            icon: "book",
+            tone: "green",
+            progress: percentValue(trainingTotal, totalActivities),
+          },
+          {
+            label: "Organizaciones",
+            value: organizationTotal,
+            detail: "Entidades organizadoras y acogedoras",
+            icon: "layers",
+            tone: "violet",
+          },
+          {
+            label: "Último año",
+            value: latestOutreachYear ?? "-",
+            detail: `${(data?.outreach_years ?? []).length} años con divulgación`,
+            icon: "calendar",
+            tone: "amber",
+          },
+          {
+            label: "Impacto principal",
+            value: mainImpact,
+            detail: "Categoría más frecuente",
+            icon: "chart",
+            tone: "slate",
+          },
         ]}
       />
 
@@ -59,7 +108,7 @@ export function EngagementPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Divulgación por año"
-            description="Muestra cuántas actividades de divulgación se celebran cada año. El eje horizontal indica el año y el eje vertical el número de actividades."
+            description="Muestra la evolución anual de las actividades de divulgación."
           />
           <SimpleBarChart
             data={data?.outreach_years ?? []}
@@ -75,7 +124,7 @@ export function EngagementPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Tipos de divulgación"
-            description="Distribuye las actividades de divulgación por tipo. La leyenda identifica cada categoría y su volumen dentro del total."
+            description="Resume la distribución de actividades de divulgación por tipo."
           />
           <DonutChart
             data={data?.outreach_types ?? []}
@@ -88,7 +137,7 @@ export function EngagementPage() {
         <article className="card chart-card full-span">
           <ChartHeading
             title="Tipo de impacto"
-            description="Compara el tipo de impacto de las actividades. El eje horizontal muestra el impacto y el eje vertical el número de actividades registradas."
+            description="Compara los tipos de impacto asociados a las actividades registradas."
           />
           <SimpleBarChart
             data={data?.outreach_impacts ?? []}

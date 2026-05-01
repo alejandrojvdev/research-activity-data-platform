@@ -27,6 +27,50 @@ const TABS = [
 ] as const;
 
 type AppView = "login" | "dashboard";
+type ThemeMode = "light" | "dark";
+
+function SunIcon() {
+  return (
+    <svg className="theme-switch-icon theme-switch-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.2" />
+      <path d="M12 19.3v2.2" />
+      <path d="m4.6 4.6 1.6 1.6" />
+      <path d="m17.8 17.8 1.6 1.6" />
+      <path d="M2.5 12h2.2" />
+      <path d="M19.3 12h2.2" />
+      <path d="m4.6 19.4 1.6-1.6" />
+      <path d="m17.8 6.2 1.6-1.6" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg className="theme-switch-icon theme-switch-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20.4 14.1A7.8 7.8 0 0 1 9.9 3.6a8.6 8.6 0 1 0 10.5 10.5Z" />
+    </svg>
+  );
+}
+
+function MenuIcon({ open }: { open: boolean }) {
+  return (
+    <svg className="topbar-menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {open ? (
+        <>
+          <path d="M6 6 18 18" />
+          <path d="M18 6 6 18" />
+        </>
+      ) : (
+        <>
+          <path d="M4 7h16" />
+          <path d="M4 12h16" />
+          <path d="M4 17h16" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 function getCurrentView(): AppView {
   if (typeof window === "undefined") {
@@ -46,6 +90,17 @@ function redirectToLogin() {
   const loginUrl = new URL("index.html", window.location.href);
   loginUrl.hash = "";
   window.location.assign(loginUrl.toString());
+}
+
+function getInitialThemeMode(): ThemeMode {
+  if (typeof window === "undefined") {
+    return "light";
+  }
+  const stored = window.localStorage.getItem("hulat-dashboard-theme");
+  if (stored === "light" || stored === "dark") {
+    return stored;
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function LoginScreen() {
@@ -124,19 +179,27 @@ function LoginScreen() {
   );
 }
 
-function DashboardScreen() {
+function DashboardScreen({
+  themeMode,
+  onThemeChange,
+}: {
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
+}) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Publicaciones");
   const [showImportPanel, setShowImportPanel] = useState(false);
+  const [isTabMenuOpen, setIsTabMenuOpen] = useState(false);
   const [dashboardRefreshToken, setDashboardRefreshToken] = useState(0);
 
   useEffect(() => {
-    if (!showImportPanel) {
+    if (!showImportPanel && !isTabMenuOpen) {
       return;
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setShowImportPanel(false);
+        setIsTabMenuOpen(false);
       }
     }
 
@@ -144,11 +207,16 @@ function DashboardScreen() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showImportPanel]);
+  }, [showImportPanel, isTabMenuOpen]);
+
+  function handleTabSelection(tab: (typeof TABS)[number]) {
+    setActiveTab(tab);
+    setIsTabMenuOpen(false);
+  }
 
   return (
     <div className="app-shell dashboard-shell">
-      <header className="topbar">
+      <header className={isTabMenuOpen ? "topbar tab-menu-open" : "topbar"}>
         <div className="topbar-brand">
           <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" className="topbar-logo" />
           <div className="topbar-brand-copy">
@@ -157,13 +225,25 @@ function DashboardScreen() {
           </div>
         </div>
 
+        <button
+          className="topbar-menu-button"
+          type="button"
+          aria-label={isTabMenuOpen ? "Cerrar menú de pestañas" : "Abrir menú de pestañas"}
+          aria-expanded={isTabMenuOpen}
+          aria-controls="dashboard-tab-menu"
+          onClick={() => setIsTabMenuOpen((current) => !current)}
+        >
+          <MenuIcon open={isTabMenuOpen} />
+          <span>Secciones</span>
+        </button>
+
         <nav className="topbar-nav" aria-label="Secciones de datos">
           {TABS.map((tab) => (
             <button
               key={tab}
               className={tab === activeTab ? "topbar-link active" : "topbar-link"}
               type="button"
-              onClick={() => setActiveTab(tab)}
+              onClick={() => handleTabSelection(tab)}
             >
               {tab}
             </button>
@@ -171,6 +251,29 @@ function DashboardScreen() {
         </nav>
 
         <div className="topbar-actions">
+          <div className="theme-switch" role="group" aria-label="Modo de interfaz">
+            <button
+              className={themeMode === "light" ? "active" : ""}
+              type="button"
+              aria-label="Activar modo claro"
+              aria-pressed={themeMode === "light"}
+              title="Modo claro"
+              onClick={() => onThemeChange("light")}
+            >
+              <SunIcon />
+            </button>
+            <button
+              className={themeMode === "dark" ? "active" : ""}
+              type="button"
+              aria-label="Activar modo oscuro"
+              aria-pressed={themeMode === "dark"}
+              title="Modo oscuro"
+              onClick={() => onThemeChange("dark")}
+            >
+              <MoonIcon />
+            </button>
+          </div>
+
           <button className="topbar-logout-button" type="button" onClick={redirectToLogin}>
             Cerrar sesión
           </button>
@@ -178,11 +281,51 @@ function DashboardScreen() {
           <button
             className={showImportPanel ? "topbar-import-button active" : "topbar-import-button"}
             type="button"
-            onClick={() => setShowImportPanel(true)}
+            onClick={() => {
+              setIsTabMenuOpen(false);
+              setShowImportPanel(true);
+            }}
           >
             Importar datos
           </button>
         </div>
+
+        <nav
+          id="dashboard-tab-menu"
+          className={isTabMenuOpen ? "topbar-menu-panel open" : "topbar-menu-panel"}
+          aria-label="Seleccionar sección del dashboard"
+        >
+          <div className="topbar-menu-header">
+            <div className="topbar-menu-brand">
+              <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" />
+              <div>
+                <span>Visualización de datos grupo HULAT</span>
+              </div>
+            </div>
+
+            <button
+              className="topbar-menu-close"
+              type="button"
+              aria-label="Cerrar menú de secciones"
+              onClick={() => setIsTabMenuOpen(false)}
+            >
+              <MenuIcon open={true} />
+            </button>
+          </div>
+
+          <div className="topbar-menu-links">
+            {TABS.map((tab) => (
+              <button
+                key={tab}
+                className={tab === activeTab ? "topbar-menu-link active" : "topbar-menu-link"}
+                type="button"
+                onClick={() => handleTabSelection(tab)}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </nav>
       </header>
 
       <main className="dashboard-content">
@@ -236,6 +379,12 @@ function DashboardScreen() {
 
 export function App() {
   const [view, setView] = useState<AppView>(getCurrentView);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(getInitialThemeMode);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeMode;
+    window.localStorage.setItem("hulat-dashboard-theme", themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     function syncView() {
@@ -251,5 +400,9 @@ export function App() {
     };
   }, []);
 
-  return view === "dashboard" ? <DashboardScreen /> : <LoginScreen />;
+  return view === "dashboard" ? (
+    <DashboardScreen themeMode={themeMode} onThemeChange={setThemeMode} />
+  ) : (
+    <LoginScreen />
+  );
 }

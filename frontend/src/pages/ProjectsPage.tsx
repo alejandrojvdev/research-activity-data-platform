@@ -7,6 +7,7 @@ import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
+import { formatCurrencyCompact, formatPercent, percentValue, safeNumber, yearSpanLabel } from "../utils/dashboardMetrics";
 import { formatDate, formatText } from "../utils/formatters";
 
 export function ProjectsPage() {
@@ -37,6 +38,12 @@ export function ProjectsPage() {
     };
   }, []);
 
+  const totalProjects = data?.metrics.total_projects ?? 0;
+  const activeProjects = data?.metrics.active_projects ?? 0;
+  const totalFunding = (data?.rows ?? []).reduce((acc, row) => acc + safeNumber(row.financiacion), 0);
+  const researcherLinks = (data?.rows ?? []).reduce((acc, row) => acc + row.researchers, 0);
+  const fundedProjects = (data?.rows ?? []).filter((row) => safeNumber(row.financiacion) > 0).length;
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
@@ -49,9 +56,50 @@ export function ProjectsPage() {
 
       <MetricCards
         items={[
-          { label: "Total proyectos", value: data?.metrics.total_projects },
-          { label: "Activos hoy", value: data?.metrics.active_projects },
-          { label: "Financiadores", value: data?.metrics.funders },
+          {
+            label: "Proyectos",
+            value: totalProjects,
+            detail: yearSpanLabel(data?.start_years ?? []),
+            icon: "database",
+            tone: "blue",
+          },
+          {
+            label: "Activos hoy",
+            value: formatPercent(activeProjects, totalProjects),
+            detail: `${activeProjects} proyectos vigentes`,
+            icon: "activity",
+            tone: "green",
+            progress: percentValue(activeProjects, totalProjects),
+          },
+          {
+            label: "Financiación",
+            value: formatCurrencyCompact(totalFunding),
+            detail: `${fundedProjects} proyectos con importe`,
+            icon: "money",
+            tone: "amber",
+          },
+          {
+            label: "Financiadores",
+            value: data?.metrics.funders,
+            detail: "Entidades distintas",
+            icon: "layers",
+            tone: "cyan",
+          },
+          {
+            label: "Participación",
+            value: researcherLinks,
+            detail: "Vínculos investigador-proyecto",
+            icon: "users",
+            tone: "violet",
+          },
+          {
+            label: "Cobertura importe",
+            value: formatPercent(fundedProjects, totalProjects),
+            detail: "Proyectos con financiación registrada",
+            icon: "percent",
+            tone: "slate",
+            progress: percentValue(fundedProjects, totalProjects),
+          },
         ]}
       />
 
@@ -59,7 +107,7 @@ export function ProjectsPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Altas por año de inicio"
-            description="Muestra cuántos proyectos empiezan en cada año. El eje horizontal contiene los años de inicio y el eje vertical el número de proyectos."
+            description="Muestra la evolución anual de inicio de proyectos."
           />
           <SimpleBarChart
             data={data?.start_years ?? []}
@@ -75,7 +123,7 @@ export function ProjectsPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Financiadores principales"
-            description="Ordena las entidades financiadoras con más proyectos asociados. El eje horizontal indica el total de proyectos y el eje vertical la entidad."
+            description="Identifica las entidades financiadoras con más proyectos asociados."
           />
           <HorizontalBarChart
             data={(data?.funders ?? []).slice(0, 8)}

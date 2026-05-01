@@ -7,6 +7,7 @@ import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
+import { formatDecimal, formatPercent, percentValue, yearSpanLabel } from "../utils/dashboardMetrics";
 import { truncate } from "../utils/formatters";
 
 export function ReportsPage() {
@@ -39,6 +40,9 @@ export function ReportsPage() {
 
   const collaborativeReports = (data?.rows ?? []).filter((row) => row.author_count > 1).length;
   // Esta métrica se deriva en frontend porque ya llega el detalle de autores por informe.
+  const totalReports = data?.metrics.total_reports ?? 0;
+  const totalAuthorLinks = (data?.rows ?? []).reduce((acc, row) => acc + row.author_count, 0);
+  const averageAuthors = totalReports ? totalAuthorLinks / totalReports : 0;
 
   return (
     <section className="dashboard-page">
@@ -52,9 +56,49 @@ export function ReportsPage() {
 
       <MetricCards
         items={[
-          { label: "Informes", value: data?.metrics.total_reports },
-          { label: "Autores únicos", value: data?.metrics.unique_authors },
-          { label: "Con coautoría", value: collaborativeReports },
+          {
+            label: "Informes",
+            value: totalReports,
+            detail: yearSpanLabel(data?.year_stats ?? []),
+            icon: "file",
+            tone: "blue",
+          },
+          {
+            label: "Autores únicos",
+            value: data?.metrics.unique_authors,
+            detail: `${formatDecimal(averageAuthors)} autores por informe`,
+            icon: "users",
+            tone: "green",
+          },
+          {
+            label: "Coautoría",
+            value: formatPercent(collaborativeReports, totalReports),
+            detail: `${collaborativeReports} informes colaborativos`,
+            icon: "link",
+            tone: "cyan",
+            progress: percentValue(collaborativeReports, totalReports),
+          },
+          {
+            label: "Años activos",
+            value: data?.metrics.active_years,
+            detail: "Cobertura temporal",
+            icon: "calendar",
+            tone: "violet",
+          },
+          {
+            label: "Último año",
+            value: data?.metrics.latest_year ?? "-",
+            detail: "Informe más reciente",
+            icon: "activity",
+            tone: "amber",
+          },
+          {
+            label: "Autoría total",
+            value: totalAuthorLinks,
+            detail: "Vínculos autor-informe",
+            icon: "chart",
+            tone: "slate",
+          },
         ]}
       />
 
@@ -62,7 +106,7 @@ export function ReportsPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Informes por año"
-            description="Muestra la evolución anual de informes registrados. El eje horizontal contiene el año y el eje vertical el número de informes."
+            description="Muestra la evolución anual de los informes registrados."
           />
           <SimpleBarChart
             data={data?.year_stats ?? []}
@@ -78,7 +122,7 @@ export function ReportsPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Autores más recurrentes"
-            description="Ordena los autores con mayor presencia en informes. El eje horizontal indica el total de informes y el eje vertical el autor."
+            description="Identifica a los autores con mayor presencia en informes."
           />
           <HorizontalBarChart
             data={data?.author_stats ?? []}

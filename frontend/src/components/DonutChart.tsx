@@ -1,6 +1,12 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-import { CHART_CURSOR_STYLE, CHART_PALETTE, CHART_TOOLTIP_STYLE } from "../utils/chartTheme";
+import {
+  CHART_CURSOR_STYLE,
+  CHART_PALETTE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+} from "../utils/chartTheme";
 
 type DonutChartProps<T extends Record<string, unknown>> = {
   data: T[];
@@ -39,7 +45,12 @@ export function DonutChart<T extends Record<string, unknown>>({
                 <Cell key={`${String(entry[nameKey])}-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
               ))}
             </Pie>
-            <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={CHART_CURSOR_STYLE} />
+            <Tooltip
+              contentStyle={CHART_TOOLTIP_STYLE}
+              cursor={CHART_CURSOR_STYLE}
+              itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+              labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+            />
           </PieChart>
         </ResponsiveContainer>
       </div>

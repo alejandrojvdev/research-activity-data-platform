@@ -8,6 +8,7 @@ import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
+import { formatPercent, percentValue, yearSpanLabel } from "../utils/dashboardMetrics";
 import { formatText } from "../utils/formatters";
 
 export function AwardsPage() {
@@ -38,6 +39,11 @@ export function AwardsPage() {
     };
   }, []);
 
+  const totalAwards = data?.metrics.total_awards ?? 0;
+  const receivedAwards = data?.metrics.received_awards ?? 0;
+  const grantedAwards = data?.metrics.granted_awards ?? 0;
+  const topAwardedPerson = data?.people_stats?.[0];
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
@@ -50,9 +56,50 @@ export function AwardsPage() {
 
       <MetricCards
         items={[
-          { label: "Premios", value: data?.metrics.total_awards },
-          { label: "Personas reconocidas", value: data?.metrics.people_recognized },
-          { label: "Tipos de premio", value: data?.type_stats.length ?? 0 },
+          {
+            label: "Premios",
+            value: totalAwards,
+            detail: yearSpanLabel(data?.year_stats ?? []),
+            icon: "award",
+            tone: "blue",
+          },
+          {
+            label: "Recibidos",
+            value: formatPercent(receivedAwards, totalAwards),
+            detail: `${receivedAwards} reconocimientos recibidos`,
+            icon: "activity",
+            tone: "green",
+            progress: percentValue(receivedAwards, totalAwards),
+          },
+          {
+            label: "Otorgados",
+            value: formatPercent(grantedAwards, totalAwards),
+            detail: `${grantedAwards} premios otorgados`,
+            icon: "shield",
+            tone: "cyan",
+            progress: percentValue(grantedAwards, totalAwards),
+          },
+          {
+            label: "Personas",
+            value: data?.metrics.people_recognized,
+            detail: "Perfiles reconocidos",
+            icon: "users",
+            tone: "violet",
+          },
+          {
+            label: "Tipologías",
+            value: data?.type_stats.length ?? 0,
+            detail: "Tipos de premio",
+            icon: "layers",
+            tone: "amber",
+          },
+          {
+            label: "Mayor recurrencia",
+            value: topAwardedPerson?.total ?? "-",
+            detail: topAwardedPerson?.nombre ?? "Sin datos",
+            icon: "chart",
+            tone: "slate",
+          },
         ]}
       />
 
@@ -60,7 +107,7 @@ export function AwardsPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Premios por año"
-            description="Muestra la evolución anual de premios registrados. El eje horizontal indica el año y el eje vertical el número de premios."
+            description="Muestra la evolución anual de los premios registrados."
           />
           <SimpleBarChart
             data={data?.year_stats ?? []}
@@ -76,7 +123,7 @@ export function AwardsPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Tipo de premio"
-            description="Distribuye los premios por tipología. La leyenda permite comparar el volumen registrado en cada tipo de premio."
+            description="Resume la distribución de premios por tipología."
           />
           <DonutChart data={data?.type_stats ?? []} nameKey="tipo_premio" valueKey="total" seriesName="Premios" />
         </article>
@@ -84,7 +131,7 @@ export function AwardsPage() {
         <article className="card chart-card full-span">
           <ChartHeading
             title="Personas premiadas con mayor recurrencia"
-            description="Ordena las personas con más premios asociados. El eje horizontal muestra el total de premios y el eje vertical la persona reconocida."
+            description="Identifica a las personas con mayor número de premios asociados."
           />
           <HorizontalBarChart
             data={data?.people_stats ?? []}

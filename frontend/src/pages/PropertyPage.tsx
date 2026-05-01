@@ -7,6 +7,7 @@ import { DonutChart } from "../components/DonutChart";
 import { MetricCards } from "../components/MetricCards";
 import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { formatPercent, latestYear, percentValue } from "../utils/dashboardMetrics";
 import { formatDate, formatText, truncate } from "../utils/formatters";
 
 export function PropertyPage() {
@@ -37,6 +38,12 @@ export function PropertyPage() {
     };
   }, []);
 
+  const totalRecords = data?.metrics.total_records ?? 0;
+  const trademarkRecords = data?.trademark_rows.length ?? data?.metrics.trademarks ?? 0;
+  const registrationCoverage = data?.metrics.with_registration_number ?? 0;
+  const researcherLinks = (data?.patent_rows ?? []).reduce((acc, row) => acc + row.researchers, 0);
+  const latestGrantYear = latestYear(data?.year_stats ?? []);
+
   return (
     <section className="dashboard-page">
       <div className="page-heading">
@@ -49,9 +56,50 @@ export function PropertyPage() {
 
       <MetricCards
         items={[
-          { label: "Registros totales", value: data?.metrics.total_records },
-          { label: "Patentes y software", value: data?.metrics.patents_and_software },
-          { label: "Marcas", value: data?.metrics.trademarks },
+          {
+            label: "Activos",
+            value: totalRecords,
+            detail: "Propiedad industrial y software",
+            icon: "shield",
+            tone: "blue",
+          },
+          {
+            label: "Patentes/software",
+            value: data?.metrics.patents_and_software,
+            detail: formatPercent(data?.metrics.patents_and_software ?? 0, totalRecords),
+            icon: "database",
+            tone: "cyan",
+            progress: percentValue(data?.metrics.patents_and_software ?? 0, totalRecords),
+          },
+          {
+            label: "Marcas",
+            value: trademarkRecords,
+            detail: "Registros específicos de marca",
+            icon: "award",
+            tone: "violet",
+          },
+          {
+            label: "Países",
+            value: data?.metrics.countries,
+            detail: "Alcance territorial",
+            icon: "globe",
+            tone: "green",
+          },
+          {
+            label: "Con registro",
+            value: formatPercent(registrationCoverage, totalRecords),
+            detail: `${registrationCoverage} con número de registro`,
+            icon: "percent",
+            tone: "amber",
+            progress: percentValue(registrationCoverage, totalRecords),
+          },
+          {
+            label: "Participación",
+            value: researcherLinks,
+            detail: `Última concesión: ${latestGrantYear ?? "-"}`,
+            icon: "users",
+            tone: "slate",
+          },
         ]}
       />
 
@@ -59,7 +107,7 @@ export function PropertyPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Distribución por tipo"
-            description="Resume la composición de los activos de propiedad intelectual por tipo registrado. La leyenda muestra el volumen exacto por categoría."
+            description="Resume la composición de los activos de propiedad intelectual por tipo registrado."
           />
           <DonutChart data={data?.type_stats ?? []} nameKey="tipo" valueKey="total" seriesName="Registros" />
         </article>
@@ -67,7 +115,7 @@ export function PropertyPage() {
         <article className="card chart-card">
           <ChartHeading
             title="Concesiones por año"
-            description="Representa las concesiones registradas por año. El eje horizontal indica el año y el eje vertical el número de concesiones."
+            description="Muestra la evolución anual de las concesiones registradas."
           />
           <SimpleBarChart
             data={data?.year_stats ?? []}
@@ -83,7 +131,7 @@ export function PropertyPage() {
         <article className="card chart-card full-span">
           <ChartHeading
             title="País de registro"
-            description="Compara el número de activos registrados por país. El eje horizontal muestra el país y el eje vertical el total de registros."
+            description="Compara la distribución de activos registrados por país."
           />
           <SimpleBarChart
             data={data?.country_stats ?? []}
