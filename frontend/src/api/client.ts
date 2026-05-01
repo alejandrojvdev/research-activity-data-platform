@@ -1,7 +1,7 @@
 import type { ManualImportSheet, UploadResult } from "../components/importTypes";
 
 // Este archivo concentra los contratos TypeScript y las llamadas fetch que
-// comparten todas las paginas y componentes del frontend.
+// comparten todas las páginas y componentes del frontend.
 export type NamedCount = {
   total: number;
 };
@@ -355,7 +355,7 @@ export async function sendAssistantMessage(payload: {
   active_tab: string;
   top_k?: number;
 }): Promise<AssistantChatResponse> {
-  // El chat envia el historial completo visible para permitir respuestas multi-turno.
+  // El chat envía el historial completo visible para permitir respuestas multi-turno.
   const response = await fetch("/api/assistant/chat", {
     method: "POST",
     headers: {
@@ -418,7 +418,7 @@ export async function deletePublication(publicationId: number): Promise<void> {
     method: "DELETE",
   });
   if (!response.ok) {
-    throw new Error("No se pudo eliminar la publicacion");
+    throw new Error("No se pudo eliminar la publicación");
   }
 }
 

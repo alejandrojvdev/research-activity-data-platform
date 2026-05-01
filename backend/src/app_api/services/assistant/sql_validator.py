@@ -20,7 +20,7 @@ FORBIDDEN_PATTERNS = (
     r"\brevoke\b",
 )
 
-CTE_PATTERN = re.compile(r"(?:^|,)\s*([a-z_][a-z0-9_]*)\s+AS\s*\(", re.IGNORECASE)
+CTE_PATTERN = re.compile(r"(?:\bWITH\s+|,\s*)([a-z_][a-z0-9_]*)\s+AS\s*\(", re.IGNORECASE)
 TABLE_REF_PATTERN = re.compile(r"\b(?:from|join)\s+([a-z_][a-z0-9_\.]*)", re.IGNORECASE)
 LIMIT_PATTERN = re.compile(r"\blimit\s+(\d+)\b", re.IGNORECASE)
 

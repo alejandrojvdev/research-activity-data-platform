@@ -1,28 +1,17 @@
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { fetchAwardsSummary, type AwardsSummary } from "../api/client";
+import { ChartHeading } from "../components/ChartHeading";
 import { DataTable } from "../components/DataTable";
+import { DonutChart } from "../components/DonutChart";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
-import { CHART_PALETTE, CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
+import { SimpleBarChart } from "../components/SimpleBarChart";
+import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { formatText } from "../utils/formatters";
 
-const PIE_COLORS = CHART_PALETTE;
-
 export function AwardsPage() {
-  // Vista de premios centrada en recurrencia por ano, tipo y personas reconocidas.
+  // Vista de premios centrada en recurrencia por año, tipo y personas reconocidas.
   const [data, setData] = useState<AwardsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +27,7 @@ export function AwardsPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de premios");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de premios");
         }
       }
     }
@@ -69,56 +58,43 @@ export function AwardsPage() {
 
       <div className="dashboard-grid">
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Premios por ano</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.year_stats ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="year" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartHeading
+            title="Premios por año"
+            description="Muestra la evolución anual de premios registrados. El eje horizontal indica el año y el eje vertical el número de premios."
+          />
+          <SimpleBarChart
+            data={data?.year_stats ?? []}
+            xKey="year"
+            yKey="total"
+            color={CHART_PRIMARY}
+            seriesName="Premios"
+            xAxisLabel="Año"
+            yAxisLabel="N.º de premios"
+          />
         </article>
 
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Tipo de premio</h2>
-          </div>
-          <div className="chart-area pie-layout">
-            <div className="pie-chart-figure">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo_premio" innerRadius={58} outerRadius={92}>
-                    {(data?.type_stats ?? []).map((entry, index) => (
-                      <Cell key={entry.tipo_premio} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <ul className="legend-list">
-              {(data?.type_stats ?? []).map((entry, index) => (
-                <li key={entry.tipo_premio}>
-                  <span className="legend-dot" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} />
-                  <span className="legend-label">{entry.tipo_premio}</span>
-                  <strong className="legend-value">{entry.total}</strong>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ChartHeading
+            title="Tipo de premio"
+            description="Distribuye los premios por tipología. La leyenda permite comparar el volumen registrado en cada tipo de premio."
+          />
+          <DonutChart data={data?.type_stats ?? []} nameKey="tipo_premio" valueKey="total" seriesName="Premios" />
         </article>
 
         <article className="card chart-card full-span">
-          <div className="card-heading">
-            <h2>Personas premiadas con mayor recurrencia</h2>
-          </div>
-          <HorizontalBarChart data={data?.people_stats ?? []} labelKey="nombre" valueKey="total" color={CHART_SECONDARY} />
+          <ChartHeading
+            title="Personas premiadas con mayor recurrencia"
+            description="Ordena las personas con más premios asociados. El eje horizontal muestra el total de premios y el eje vertical la persona reconocida."
+          />
+          <HorizontalBarChart
+            data={data?.people_stats ?? []}
+            labelKey="nombre"
+            valueKey="total"
+            color={CHART_SECONDARY}
+            seriesName="Premios"
+            xAxisLabel="N.º de premios"
+            yAxisLabel="Persona"
+          />
         </article>
       </div>
 
@@ -126,11 +102,11 @@ export function AwardsPage() {
         title="Detalle de premios"
         rows={data?.rows ?? []}
         columns={[
-          { key: "title", label: "Titulo", render: (row) => formatText(row.titulo) },
-          { key: "year", label: "Ano", render: (row) => row.anio ?? "-" },
+          { key: "title", label: "Título", render: (row) => formatText(row.titulo) },
+          { key: "year", label: "Año", render: (row) => row.anio ?? "-" },
           { key: "type", label: "Tipo", render: (row) => row.tipo_premio },
           { key: "call", label: "Convocatoria", render: (row) => formatText(row.convocatoria) },
-          { key: "category", label: "Categoria", render: (row) => formatText(row.categoria) },
+          { key: "category", label: "Categoría", render: (row) => formatText(row.categoria) },
           { key: "people", label: "Personal", render: (row) => formatText(row.personal) },
         ]}
       />

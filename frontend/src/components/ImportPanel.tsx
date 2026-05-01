@@ -9,7 +9,7 @@ type ImportPanelProps = {
 };
 
 export function ImportPanel({ onUploadComplete }: ImportPanelProps) {
-  // Punto de entrada unico para los dos modos de ingestion del sistema.
+  // Punto de entrada único para los dos modos de ingestión del sistema.
   const [manualModalOpen, setManualModalOpen] = useState(false);
 
   return (
@@ -18,7 +18,7 @@ export function ImportPanel({ onUploadComplete }: ImportPanelProps) {
         <div className="import-panel-intro">
           <div>
             <p className="eyebrow">Carga de datos</p>
-            <h3>Elige el modo de importacion</h3>
+            <h3>Elige el modo de importación</h3>
           </div>
         </div>
 
@@ -56,7 +56,7 @@ export function ImportPanel({ onUploadComplete }: ImportPanelProps) {
           >
             <div className="upload-dialog-header">
               <div>
-                <p className="eyebrow">Importacion manual</p>
+                <p className="eyebrow">Importación manual</p>
                 <h2 id="manual-entry-title">Introducir datos por formulario</h2>
               </div>
               <button className="dialog-close" type="button" onClick={() => setManualModalOpen(false)}>
@@ -65,7 +65,7 @@ export function ImportPanel({ onUploadComplete }: ImportPanelProps) {
             </div>
 
             <p className="manual-entry-note">
-              Selecciona el tipo de dato segun la hoja del Excel y completa solo los campos que necesites.
+              Selecciona el tipo de dato según la hoja del Excel y completa solo los campos que necesites.
             </p>
 
             <ManualUploadForm onUploadComplete={onUploadComplete} layout="modal" showHeader={false} />

@@ -1,18 +1,11 @@
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { fetchProjectsSummary, type ProjectsSummary } from "../api/client";
+import { ChartHeading } from "../components/ChartHeading";
 import { DataTable } from "../components/DataTable";
 import { HorizontalBarChart } from "../components/HorizontalBarChart";
 import { MetricCards } from "../components/MetricCards";
+import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_SECONDARY } from "../utils/chartTheme";
 import { formatDate, formatText } from "../utils/formatters";
 
@@ -33,7 +26,7 @@ export function ProjectsPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de proyectos");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de proyectos");
         }
       }
     }
@@ -49,7 +42,7 @@ export function ProjectsPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">Proyectos</p>
-          <h2>Cartera, actividad vigente y financiacion</h2>
+          <h2>Cartera, actividad vigente y financiación</h2>
         </div>
         {error ? <p className="inline-error">{error}</p> : null}
       </div>
@@ -64,31 +57,34 @@ export function ProjectsPage() {
 
       <div className="dashboard-grid">
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Altas por ano de inicio</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.start_years ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="year" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartHeading
+            title="Altas por año de inicio"
+            description="Muestra cuántos proyectos empiezan en cada año. El eje horizontal contiene los años de inicio y el eje vertical el número de proyectos."
+          />
+          <SimpleBarChart
+            data={data?.start_years ?? []}
+            xKey="year"
+            yKey="total"
+            color={CHART_PRIMARY}
+            seriesName="Proyectos"
+            xAxisLabel="Año de inicio"
+            yAxisLabel="N.º de proyectos"
+          />
         </article>
 
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Financiadores principales</h2>
-          </div>
+          <ChartHeading
+            title="Financiadores principales"
+            description="Ordena las entidades financiadoras con más proyectos asociados. El eje horizontal indica el total de proyectos y el eje vertical la entidad."
+          />
           <HorizontalBarChart
             data={(data?.funders ?? []).slice(0, 8)}
             labelKey="entidad_financiadora"
             valueKey="total"
             color={CHART_SECONDARY}
+            seriesName="Proyectos"
+            xAxisLabel="N.º de proyectos"
+            yAxisLabel="Financiador"
             labelWidth={220}
           />
         </article>
@@ -98,8 +94,8 @@ export function ProjectsPage() {
         title="Detalle de proyectos"
         rows={data?.rows ?? []}
         columns={[
-          { key: "code", label: "Codigo", render: (row) => row.codigo },
-          { key: "title", label: "Titulo", render: (row) => row.titulo_proyecto },
+          { key: "code", label: "Código", render: (row) => row.codigo },
+          { key: "title", label: "Título", render: (row) => row.titulo_proyecto },
           { key: "funder", label: "Financiador", render: (row) => formatText(row.entidad_financiadora) },
           { key: "start", label: "Inicio", render: (row) => formatDate(row.fecha_inicio) },
           { key: "end", label: "Fin", render: (row) => formatDate(row.fecha_fin) },

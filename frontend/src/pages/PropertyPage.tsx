@@ -1,24 +1,13 @@
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { fetchPropertySummary, type PropertySummary } from "../api/client";
+import { ChartHeading } from "../components/ChartHeading";
 import { DataTable } from "../components/DataTable";
+import { DonutChart } from "../components/DonutChart";
 import { MetricCards } from "../components/MetricCards";
-import { CHART_PALETTE, CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
+import { SimpleBarChart } from "../components/SimpleBarChart";
+import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
 import { formatDate, formatText, truncate } from "../utils/formatters";
-
-const PIE_COLORS = CHART_PALETTE;
 
 export function PropertyPage() {
   // Combina patentes/software y registros de marca, que comparten dominio en la UI.
@@ -37,7 +26,7 @@ export function PropertyPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de propiedad intelectual");
+          setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de propiedad intelectual");
         }
       }
     }
@@ -68,66 +57,44 @@ export function PropertyPage() {
 
       <div className="dashboard-grid">
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Distribucion por tipo</h2>
-          </div>
-          <div className="chart-area pie-layout">
-            <div className="pie-chart-figure">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={data?.type_stats ?? []} dataKey="total" nameKey="tipo" innerRadius={58} outerRadius={92}>
-                    {(data?.type_stats ?? []).map((entry, index) => (
-                      <Cell key={entry.tipo} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <ul className="legend-list">
-              {(data?.type_stats ?? []).map((entry, index) => (
-                <li key={entry.tipo}>
-                  <span className="legend-dot" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} />
-                  <span className="legend-label">{entry.tipo}</span>
-                  <strong className="legend-value">{entry.total}</strong>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ChartHeading
+            title="Distribución por tipo"
+            description="Resume la composición de los activos de propiedad intelectual por tipo registrado. La leyenda muestra el volumen exacto por categoría."
+          />
+          <DonutChart data={data?.type_stats ?? []} nameKey="tipo" valueKey="total" seriesName="Registros" />
         </article>
 
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Concesiones por ano</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.year_stats ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="year" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartHeading
+            title="Concesiones por año"
+            description="Representa las concesiones registradas por año. El eje horizontal indica el año y el eje vertical el número de concesiones."
+          />
+          <SimpleBarChart
+            data={data?.year_stats ?? []}
+            xKey="year"
+            yKey="total"
+            color={CHART_PRIMARY}
+            seriesName="Concesiones"
+            xAxisLabel="Año"
+            yAxisLabel="N.º de concesiones"
+          />
         </article>
 
         <article className="card chart-card full-span">
-          <div className="card-heading">
-            <h2>Pais de registro</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={data?.country_stats ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="pais" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total" fill={CHART_TERTIARY} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartHeading
+            title="País de registro"
+            description="Compara el número de activos registrados por país. El eje horizontal muestra el país y el eje vertical el total de registros."
+          />
+          <SimpleBarChart
+            data={data?.country_stats ?? []}
+            xKey="pais"
+            yKey="total"
+            color={CHART_TERTIARY}
+            seriesName="Registros"
+            xAxisLabel="País"
+            yAxisLabel="N.º de registros"
+            height={320}
+          />
         </article>
       </div>
 
@@ -137,14 +104,14 @@ export function PropertyPage() {
         columns={[
           { key: "name", label: "Nombre", render: (row) => row.nombre },
           { key: "type", label: "Tipo", render: (row) => row.tipo },
-          { key: "country", label: "Pais", render: (row) => formatText(row.pais) },
-          { key: "grant", label: "Concesion", render: (row) => formatDate(row.fecha_concesion) },
+          { key: "country", label: "País", render: (row) => formatText(row.pais) },
+          { key: "grant", label: "Concesión", render: (row) => formatDate(row.fecha_concesion) },
           { key: "application_date", label: "Solicitud", render: (row) => formatDate(row.fecha_solicitud) },
           { key: "registry", label: "Registro", render: (row) => formatText(row.num_registro) },
-          { key: "request", label: "N solicitud", render: (row) => formatText(row.num_solicitud) },
+          { key: "request", label: "N.º solicitud", render: (row) => formatText(row.num_solicitud) },
           { key: "holders", label: "Titulares", render: (row) => truncate(row.entidades_titulares, 90) },
           { key: "companies", label: "Empresas", render: (row) => truncate(row.empresas_explotadoras, 90) },
-          { key: "desc", label: "Descripcion", render: (row) => truncate(row.descripcion, 110) },
+          { key: "desc", label: "Descripción", render: (row) => truncate(row.descripcion, 110) },
         ]}
       />
 

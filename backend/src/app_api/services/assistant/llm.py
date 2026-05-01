@@ -42,13 +42,13 @@ class OpenAIBackendClient:
 
     def _get_client(self) -> OpenAI:
         if not self.configured:
-            raise AssistantLLMError("OPENAI_API_KEY no esta configurada en el backend.")
+            raise AssistantLLMError("OPENAI_API_KEY no está configurada en el backend.")
         if self._client is None:
             self._client = OpenAI(api_key=self.api_key)
         return self._client
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        # Los embeddings se envian en lotes para reducir latencia y llamadas.
+        # Los embeddings se envían en lotes para reducir latencia y llamadas.
         client = self._get_client()
         vectors: list[list[float]] = []
         batch_size = 64
@@ -68,30 +68,76 @@ class OpenAIBackendClient:
         default_limit: int,
         max_limit: int,
     ) -> SQLGenerationResult:
-        # Aqui el LLM no ejecuta nada: solo propone una consulta que luego pasa
+        # Aquí el LLM no ejecuta nada: solo propone una consulta que luego pasa
         # por el validador SQL del backend.
         payload = self._chat_json(
             system_message=(
-                "Eres un planificador SQL para PostgreSQL. Devuelves SOLO JSON valido. "
-                "Genera una consulta de solo lectura para responder la pregunta del usuario usando unicamente tablas del esquema core. "
-                "Las tablas reales deben ir siempre cualificadas como core.nombre_tabla. "
-                "Solo puedes devolver SELECT o WITH ... SELECT. Nunca escribas comentarios SQL. "
-                f"Si la consulta necesita filas detalladas y no lleva LIMIT, anade LIMIT {default_limit}. Nunca superes LIMIT {max_limit}."
+                "Eres un planificador experto Text-to-SQL para PostgreSQL. Devuelves SOLO JSON válido. "
+                "Genera una consulta de solo lectura para responder exactamente la pregunta del usuario usando únicamente tablas del esquema core. "
+                "Las tablas reales deben ir siempre cualificadas como core.nombre_tabla, incluso si usas alias. "
+                "Puedes usar joins, subconsultas, agregaciones, ventanas y CTEs, pero solo SELECT o WITH ... SELECT. "
+                "Nunca escribas comentarios SQL ni explicaciones fuera del JSON. "
+                "Antes de decidir la consulta, sigue internamente esta estrategia: identifica entidades, elige las tablas puente, construye la ruta de joins, evita joins cartesianos y controla duplicados. "
+                "Para relaciones N:M usa las tablas puente personal_* y COUNT(DISTINCT ...) cuando agregues entidades de dominio. "
+                "Usa ILIKE para búsquedas textuales parciales. Usa COALESCE solo cuando mejore la legibilidad del resultado. "
+                f"Si la consulta devuelve filas detalladas y no lleva LIMIT, añade LIMIT {default_limit}. Nunca superes LIMIT {max_limit}."
             ),
             user_message="\n\n".join(
                 [
-                    f"Pestana activa: {active_tab or 'sin contexto de pestana'}",
+                    f"Pestaña activa: {active_tab or 'sin contexto de pestaña'}",
                     f"Pregunta actual: {question}",
                     f"Historial reciente: {json.dumps(conversation[-6:], ensure_ascii=False)}",
-                    "Catalogo de esquema relevante:",
+                    "Catálogo de esquema relevante:",
                     schema_context,
-                    'Responde con {"sql":"..."} y nada mas.',
+                    'Responde con {"sql":"..."} y nada más.',
                 ]
             ),
         )
         sql = str(payload.get("sql", "")).strip()
         if not sql:
-            raise AssistantLLMError("El modelo no devolvio SQL.")
+            raise AssistantLLMError("El modelo no devolvió SQL.")
+        return SQLGenerationResult(sql=sql)
+
+    def repair_sql(
+        self,
+        *,
+        question: str,
+        conversation: list[dict[str, str]],
+        active_tab: str | None,
+        schema_context: str,
+        failed_sql: str,
+        error_message: str,
+        default_limit: int,
+        max_limit: int,
+    ) -> SQLGenerationResult:
+        # Segundo intento acotado: el modelo ve el SQL fallido y el error real,
+        # pero sigue limitado por el mismo contrato de solo lectura.
+        payload = self._chat_json(
+            system_message=(
+                "Eres un corrector Text-to-SQL para PostgreSQL. Devuelves SOLO JSON válido. "
+                "Corrige la consulta fallida manteniendo la intención de la pregunta. "
+                "Usa únicamente tablas permitidas del esquema core y nombres cualificados core.nombre_tabla. "
+                "Puedes reescribirla por completo con CTEs y joins si es necesario. "
+                "Solo puedes devolver SELECT o WITH ... SELECT. Nunca escribas comentarios SQL. "
+                "Evita joins cartesianos y usa las condiciones exactas de la guía SQL de joins. "
+                f"Si la consulta devuelve filas detalladas y no lleva LIMIT, añade LIMIT {default_limit}. Nunca superes LIMIT {max_limit}."
+            ),
+            user_message="\n\n".join(
+                [
+                    f"Pestaña activa: {active_tab or 'sin contexto de pestaña'}",
+                    f"Pregunta actual: {question}",
+                    f"Historial reciente: {json.dumps(conversation[-6:], ensure_ascii=False)}",
+                    "Catálogo de esquema relevante:",
+                    schema_context,
+                    f"SQL fallido: {failed_sql}",
+                    f"Error recibido: {error_message}",
+                    'Responde con {"sql":"..."} y nada más.',
+                ]
+            ),
+        )
+        sql = str(payload.get("sql", "")).strip()
+        if not sql:
+            raise AssistantLLMError("El modelo no devolvió SQL corregido.")
         return SQLGenerationResult(sql=sql)
 
     def synthesize_answer(
@@ -108,29 +154,29 @@ class OpenAIBackendClient:
         warnings: list[str],
     ) -> AnswerSynthesisResult:
         # La respuesta final solo se apoya en evidencia estructurada: SQL,
-        # documentos recuperados y catalogo del esquema.
+        # documentos recuperados y catálogo del esquema.
         payload = self._chat_json(
             system_message=(
-                "Eres un asistente analitico para datos de investigacion. "
-                "Responde siempre en espanol. "
-                "Solo puedes afirmar lo que este soportado por los resultados SQL, el contexto recuperado y el catalogo del esquema. "
-                "Si faltan evidencias, dilo explicitamente. "
-                "Da numeros cuando existan, insights cuando esten justificados y menciona fuentes de forma legible."
+                "Eres un asistente analítico para datos de investigación. "
+                "Responde siempre en español. "
+                "Solo puedes afirmar lo que esté soportado por los resultados SQL, el contexto recuperado y el catálogo del esquema. "
+                "Si faltan evidencias, dilo explícitamente. "
+                "Da números cuando existan, insights cuando estén justificados y menciona fuentes de forma legible."
             ),
             user_message="\n\n".join(
                 [
                     f"Modo de trabajo: {mode}",
-                    f"Pestana activa: {active_tab or 'sin contexto de pestana'}",
+                    f"Pestaña activa: {active_tab or 'sin contexto de pestaña'}",
                     f"Pregunta actual: {question}",
                     f"Historial reciente: {json.dumps(conversation[-6:], ensure_ascii=False)}",
-                    "Catalogo de esquema:",
+                    "Catálogo de esquema:",
                     schema_context,
                     f"SQL usado: {sql_used or 'no aplica'}",
                     f"Filas SQL: {json.dumps(sql_rows[:12], ensure_ascii=False, default=str)}",
                     f"Fuentes recuperadas: {json.dumps(rag_sources[:12], ensure_ascii=False)}",
                     f"Advertencias previas: {json.dumps(warnings, ensure_ascii=False)}",
                     (
-                        'Devuelve JSON valido con este formato: '
+                        'Devuelve JSON válido con este formato: '
                         '{"answer":"texto","suggested_followups":["...", "..."],"warnings":["..."]}.'
                     ),
                 ]
@@ -138,7 +184,7 @@ class OpenAIBackendClient:
         )
         answer = str(payload.get("answer", "")).strip()
         if not answer:
-            raise AssistantLLMError("El modelo no devolvio una respuesta final.")
+            raise AssistantLLMError("El modelo no devolvió una respuesta final.")
         suggested = [str(item).strip() for item in payload.get("suggested_followups", []) if str(item).strip()]
         extra_warnings = [str(item).strip() for item in payload.get("warnings", []) if str(item).strip()]
         return AnswerSynthesisResult(answer=answer, suggested_followups=suggested[:4], warnings=extra_warnings)
@@ -157,7 +203,7 @@ class OpenAIBackendClient:
         )
         content = response.choices[0].message.content
         if not content:
-            raise AssistantLLMError("El modelo devolvio una respuesta vacia.")
+            raise AssistantLLMError("El modelo devolvió una respuesta vacía.")
         try:
             return json.loads(content)
         except json.JSONDecodeError as exc:

@@ -23,14 +23,14 @@ function groupIssuesBySheet(issues: UploadIssue[]) {
 export function UploadResultDialog({
   open,
   title,
-  eyebrow = "Importacion de datos",
+  eyebrow = "Importación de datos",
   phase,
   result,
   errorDetail,
   onClose,
 }: UploadResultDialogProps) {
-  // Agrupa incidencias por hoja para que el usuario vea rapidamente donde se
-  // rechazo informacion durante la carga.
+  // Agrupa incidencias por hoja para que el usuario vea rápidamente dónde se
+  // rechazó información durante la carga.
   const issuesBySheet = useMemo(() => groupIssuesBySheet(result?.issues ?? []), [result]);
 
   if (!open) {
@@ -67,7 +67,7 @@ export function UploadResultDialog({
 
         {phase === "error" ? (
           <div className="upload-error-panel">
-            <strong>No se pudo completar la importacion</strong>
+            <strong>No se pudo completar la importación</strong>
             <p>{errorDetail}</p>
           </div>
         ) : null}

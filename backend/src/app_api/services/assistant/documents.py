@@ -18,7 +18,7 @@ class IndexDocument:
     tab: str
 
     def metadata(self) -> dict[str, str]:
-        # La metadata es lo que luego usa Chroma para filtrar por tipo o pestana.
+        # La metadata es lo que luego usa Chroma para filtrar por tipo o pestaña.
         return {
             "source_type": self.source_type,
             "table": self.table,
@@ -48,16 +48,16 @@ def _make_doc_id(source_type: str, table: str, record_id: str | None) -> str:
 def build_publication_document(row: Mapping[str, Any]) -> IndexDocument:
     # Cada builder traduce una fila SQL a un fragmento textual legible por embeddings.
     record_id = str(row["id"])
-    label = _compact(row.get("titulo_publicacion")) or f"Publicacion {record_id}"
+    label = _compact(row.get("titulo_publicacion")) or f"Publicación {record_id}"
     content = _join_non_empty(
         [
-            f"Publicacion: {label}",
+            f"Publicación: {label}",
             f"Tipo: {_compact(row.get('tipo_publicacion'))}",
-            f"Ano: {_compact(row.get('anio'))}",
+            f"Año: {_compact(row.get('anio'))}",
             f"Editorial: {_compact(row.get('editorial'))}",
             f"Revista: {_compact(row.get('revista_referencia'))}",
             f"Autores: {_compact(row.get('autores'))}",
-            f"Descripcion: {_compact(row.get('descripcion'))}",
+            f"Descripción: {_compact(row.get('descripcion'))}",
             f"DOI: {_compact(row.get('doi'))}",
             f"ISBN: {_compact(row.get('isbn'))}",
             f"NIPO: {_compact(row.get('nipo'))}",
@@ -88,11 +88,11 @@ def build_project_document(row: Mapping[str, Any]) -> IndexDocument:
     content = _join_non_empty(
         [
             f"Proyecto: {label}",
-            f"Codigo: {record_id}",
+            f"Código: {record_id}",
             f"Entidad financiadora: {_compact(row.get('entidad_financiadora'))}",
             f"Fecha inicio: {_compact(row.get('fecha_inicio'))}",
             f"Fecha fin: {_compact(row.get('fecha_fin'))}",
-            f"Financiacion: {_compact(row.get('financiacion'))}",
+            f"Financiación: {_compact(row.get('financiacion'))}",
             f"Investigadores: {_compact(row.get('investigadores'))}",
             f"Comentarios: {_compact(row.get('comentarios'))}",
         ]
@@ -122,10 +122,10 @@ def build_report_document(row: Mapping[str, Any]) -> IndexDocument:
     content = _join_non_empty(
         [
             f"Informe: {label}",
-            f"Ano: {_compact(row.get('anio'))}",
+            f"Año: {_compact(row.get('anio'))}",
             f"Fecha inicio: {_compact(row.get('fecha_inicio'))}",
             f"Autores: {_compact(row.get('autores'))}",
-            f"Descripcion: {_compact(row.get('descripcion'))}",
+            f"Descripción: {_compact(row.get('descripcion'))}",
         ]
     )
     return IndexDocument(
@@ -175,15 +175,15 @@ def build_property_document(row: Mapping[str, Any]) -> IndexDocument:
         [
             f"Propiedad intelectual o software: {label}",
             f"Tipo: {_compact(row.get('tipo'))}",
-            f"Pais: {_compact(row.get('pais'))}",
+            f"País: {_compact(row.get('pais'))}",
             f"Fecha solicitud: {_compact(row.get('fecha_solicitud'))}",
-            f"Fecha concesion: {_compact(row.get('fecha_concesion'))}",
-            f"Numero de registro: {_compact(row.get('num_registro'))}",
-            f"Numero de solicitud: {_compact(row.get('num_solicitud'))}",
+            f"Fecha concesión: {_compact(row.get('fecha_concesion'))}",
+            f"Número de registro: {_compact(row.get('num_registro'))}",
+            f"Número de solicitud: {_compact(row.get('num_solicitud'))}",
             f"Titulares: {_compact(row.get('entidades_titulares'))}",
             f"Empresas explotadoras: {_compact(row.get('empresas_explotadoras'))}",
             f"Investigadores relacionados: {_compact(row.get('investigadores'))}",
-            f"Descripcion: {_compact(row.get('descripcion'))}",
+            f"Descripción: {_compact(row.get('descripcion'))}",
         ]
     )
     return IndexDocument(
@@ -227,10 +227,10 @@ def build_award_document(row: Mapping[str, Any]) -> IndexDocument:
     content = _join_non_empty(
         [
             f"Premio: {label}",
-            f"Ano: {_compact(row.get('anio'))}",
+            f"Año: {_compact(row.get('anio'))}",
             f"Tipo: {_compact(row.get('tipo_premio'))}",
             f"Convocatoria: {_compact(row.get('convocatoria'))}",
-            f"Categoria: {_compact(row.get('categoria'))}",
+            f"Categoría: {_compact(row.get('categoria'))}",
             f"Personas reconocidas: {_compact(row.get('personal'))}",
         ]
     )
@@ -248,14 +248,14 @@ def build_award_document(row: Mapping[str, Any]) -> IndexDocument:
 
 def build_outreach_document(row: Mapping[str, Any]) -> IndexDocument:
     record_id = str(row["id"])
-    label = _compact(row.get("titulo_actividad")) or f"Actividad divulgacion {record_id}"
+    label = _compact(row.get("titulo_actividad")) or f"Actividad divulgación {record_id}"
     content = _join_non_empty(
         [
-            f"Actividad de divulgacion: {label}",
+            f"Actividad de divulgación: {label}",
             f"Fecha: {_compact(row.get('fecha_celebracion'))}",
             f"Tipo: {_compact(row.get('tipo_actividad'))}",
             f"Impacto: {_compact(row.get('tipo_impacto'))}",
-            f"Ambito: {_compact(row.get('ambito_geografico'))}",
+            f"Ámbito: {_compact(row.get('ambito_geografico'))}",
             f"Entidad organizadora: {_compact(row.get('entidad_organizadora'))}",
             f"Observaciones: {_compact(row.get('observaciones'))}",
         ]
@@ -268,22 +268,22 @@ def build_outreach_document(row: Mapping[str, Any]) -> IndexDocument:
         label=label,
         snippet=content[:320],
         content=content,
-        tab="Divulgacion y formacion",
+        tab="Divulgación y formación",
     )
 
 
 def build_training_document(row: Mapping[str, Any]) -> IndexDocument:
     record_id = str(row["id"])
-    label = _compact(row.get("titulo")) or f"Actividad formacion {record_id}"
+    label = _compact(row.get("titulo")) or f"Actividad formación {record_id}"
     content = _join_non_empty(
         [
-            f"Actividad de formacion: {label}",
+            f"Actividad de formación: {label}",
             f"Fecha inicio: {_compact(row.get('fecha_inicio'))}",
             f"Fecha fin: {_compact(row.get('fecha_fin'))}",
             f"Horas: {_compact(row.get('horas'))}",
             f"Tipo: {_compact(row.get('tipo_formacion'))}",
             f"Entidad acogedora: {_compact(row.get('entidad_acogedora'))}",
-            f"Ubicacion: {_compact(row.get('ubicacion'))}",
+            f"Ubicación: {_compact(row.get('ubicacion'))}",
         ]
     )
     return IndexDocument(
@@ -294,7 +294,7 @@ def build_training_document(row: Mapping[str, Any]) -> IndexDocument:
         label=label,
         snippet=content[:320],
         content=content,
-        tab="Divulgacion y formacion",
+        tab="Divulgación y formación",
     )
 
 
@@ -308,9 +308,9 @@ def build_thesis_document(row: Mapping[str, Any]) -> IndexDocument:
             f"Autor: {_compact(row.get('autor'))}",
             f"Tutor: {_compact(row.get('tutor'))}",
             f"Director: {_compact(row.get('director'))}",
-            f"Fecha publicacion: {_compact(row.get('fecha_publicacion'))}",
+            f"Fecha publicación: {_compact(row.get('fecha_publicacion'))}",
             f"Fecha defensa: {_compact(row.get('fecha_defensa'))}",
-            f"Descripcion: {_compact(row.get('descripcion'))}",
+            f"Descripción: {_compact(row.get('descripcion'))}",
         ]
     )
     return IndexDocument(
@@ -326,7 +326,7 @@ def build_thesis_document(row: Mapping[str, Any]) -> IndexDocument:
 
 
 def build_schema_index_documents() -> list[IndexDocument]:
-    # Los documentos de esquema ayudan al asistente cuando la pregunta es mas
+    # Los documentos de esquema ayudan al asistente cuando la pregunta es más
     # conceptual que estrictamente orientada a registros concretos.
     documents: list[IndexDocument] = []
     for item in build_schema_documents():

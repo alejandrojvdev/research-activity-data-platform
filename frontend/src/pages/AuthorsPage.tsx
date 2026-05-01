@@ -1,18 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import {
+  discardIncompleteAuthorCandidate,
   fetchDuplicateAuthorCandidates,
   fetchPeopleSummary,
-  discardIncompleteAuthorCandidate,
   keepIncompleteAuthorCandidate,
   mergeDuplicateAuthorCandidate,
   recomputeDuplicateAuthorCandidates,
@@ -20,8 +11,10 @@ import {
   type DuplicateAuthorCandidate,
   type PeopleSummary,
 } from "../api/client";
+import { ChartHeading } from "../components/ChartHeading";
 import { DataTable } from "../components/DataTable";
 import { MetricCards } from "../components/MetricCards";
+import { SimpleBarChart } from "../components/SimpleBarChart";
 import { CHART_PRIMARY, CHART_TERTIARY } from "../utils/chartTheme";
 
 type AuthorsPageProps = {
@@ -29,7 +22,7 @@ type AuthorsPageProps = {
 };
 
 export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
-  // Esta pestana mezcla analitica de personas con mantenimiento de duplicados.
+  // Esta pestaña mezcla analítica de personas con mantenimiento de duplicados.
   const [data, setData] = useState<PeopleSummary | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateAuthorCandidate[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +32,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
   async function loadDashboard(cancelledRef?: { cancelled: boolean }) {
     setLoading(true);
     try {
-      // Se cargan en paralelo summary y candidatos porque ambos se muestran juntos.
+      // Se cargan en paralelo resumen y candidatos porque ambos se muestran juntos.
       const [summary, duplicateCandidates] = await Promise.all([
         fetchPeopleSummary(),
         fetchDuplicateAuthorCandidates(),
@@ -52,7 +45,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
       setError(null);
     } catch (err) {
       if (!cancelledRef?.cancelled) {
-        setError(err instanceof Error ? err.message : "No se pudo cargar la pestana de autores");
+        setError(err instanceof Error ? err.message : "No se pudo cargar la pestaña de autores");
       }
     } finally {
       if (!cancelledRef?.cancelled) {
@@ -122,7 +115,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
   }
 
   async function handleRecomputeDuplicates() {
-    // Recalcula candidatos y refresca la vision analitica de la pestana.
+    // Recalcula candidatos y refresca la visión analítica de la pestaña.
     setLoading(true);
     try {
       const duplicateCandidates = await recomputeDuplicateAuthorCandidates();
@@ -164,37 +157,38 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
 
       <div className="dashboard-grid">
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Presencia por dominio</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.domain_presence ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="domain" angle={-15} textAnchor="end" height={70} />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="people" fill={CHART_PRIMARY} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartHeading
+            title="Presencia por dominio"
+            description="Compara cuántas personas tienen actividad en cada dominio de datos. El eje horizontal muestra el dominio y el eje vertical el número de personas."
+          />
+          <SimpleBarChart
+            data={data?.domain_presence ?? []}
+            xKey="domain"
+            yKey="people"
+            color={CHART_PRIMARY}
+            seriesName="Personas"
+            xAxisLabel="Dominio"
+            yAxisLabel="N.º de personas"
+            xAxisHeight={78}
+            xTickAngle={-15}
+            xTickTextAnchor="end"
+          />
         </article>
 
         <article className="card chart-card">
-          <div className="card-heading">
-            <h2>Cruce entre dominios</h2>
-          </div>
-          <div className="chart-area">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={data?.domain_mix ?? []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="active_domains" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="total_people" fill={CHART_TERTIARY} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ChartHeading
+            title="Cruce entre dominios"
+            description="Agrupa a las personas por el número de dominios en los que aparecen. Sirve para medir perfiles con actividad transversal."
+          />
+          <SimpleBarChart
+            data={data?.domain_mix ?? []}
+            xKey="active_domains"
+            yKey="total_people"
+            color={CHART_TERTIARY}
+            seriesName="Personas"
+            xAxisLabel="Dominios activos"
+            yAxisLabel="N.º de personas"
+          />
         </article>
       </div>
 
@@ -217,7 +211,7 @@ export function AuthorsPage({ refreshToken = 0 }: AuthorsPageProps) {
         <div className="duplicate-manager-header">
           <div>
             <p className="eyebrow">Calidad del dato</p>
-            <h2>Revision de posibles duplicados</h2>
+            <h2>Revisión de posibles duplicados</h2>
             <p className="page-note">
               Este bloque queda separado de los indicadores principales y sirve para mantenimiento del dato.
             </p>

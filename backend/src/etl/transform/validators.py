@@ -21,7 +21,7 @@ class ValidationIssue:
     message: str
 
 
-# --- Utilidades genericas para encontrar columnas y detectar valores vacios ---
+# --- Utilidades genéricas para encontrar columnas y detectar valores vacíos ---
 def _norm(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", str(text))
     without_accents = "".join(ch for ch in normalized if not unicodedata.combining(ch))
@@ -61,7 +61,7 @@ def _add_required_issues(
         return None
     empties = df[df[col].map(_is_empty)]
     for idx in empties.index:
-        issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor obligatorio vacio"))
+        issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor obligatorio vacío"))
     return col
 
 
@@ -79,11 +79,11 @@ def _add_year_issues(
             continue
         parsed = pd.to_numeric(str(raw).strip(), errors="coerce")
         if pd.isna(parsed):
-            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Anio invalido"))
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Año inválido"))
             continue
         year = int(parsed)
         if year < 1900 or year > MAX_YEAR:
-            issues.append(ValidationIssue(sheet, int(idx) + 2, col, f"Anio fuera de rango (1900-{MAX_YEAR})"))
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, f"Año fuera de rango (1900-{MAX_YEAR})"))
 
 
 def _add_positive_number_issues(
@@ -102,7 +102,7 @@ def _add_positive_number_issues(
         text = str(raw).strip().replace(",", ".")
         parsed = pd.to_numeric(text, errors="coerce")
         if pd.isna(parsed):
-            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor numerico invalido"))
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor numérico inválido"))
             continue
         value = float(parsed)
         if value < 0:
@@ -142,10 +142,10 @@ def _add_positive_integer_issues(
                 end = int(parts[1])
                 if start > 0 and end >= start:
                     continue
-            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Rango numerico invalido"))
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Rango numérico inválido"))
             continue
         if not text.isdigit():
-            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor entero invalido"))
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor entero inválido"))
             continue
         if int(text) <= 0:
             issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Valor fuera de rango (> 0)"))
@@ -160,7 +160,7 @@ def _add_date_order_issues(
     start_label: str | None = None,
     end_label: str | None = None,
 ) -> None:
-    # La validacion de orden solo se aplica cuando ambas fechas son parseables.
+    # La validación de orden solo se aplica cuando ambas fechas son parseables.
     start_col = _find_col(df, start_aliases)
     end_col = _find_col(df, end_aliases)
     if start_col is None or end_col is None:
@@ -202,7 +202,7 @@ def _add_date_parse_issues(
             continue
         parsed = pd.to_datetime(raw, errors="coerce")
         if pd.isna(parsed):
-            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Fecha invalida"))
+            issues.append(ValidationIssue(sheet, int(idx) + 2, col, "Fecha inválida"))
 
 
 def _add_non_empty_if_present_issues(
@@ -239,8 +239,8 @@ def _add_duplicate_issues(
 
 def _validate_publicaciones(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PUBLICACIONES"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo publicacion", "titulo_publicacion*"])
-    _add_required_issues(issues, df, sheet, "Tipo publicacion", ["tipo publicacion", "tipo", "tipo_publicacion*"])
+    _add_required_issues(issues, df, sheet, "Título", ["titulo", "titulo publicacion", "titulo_publicacion*"])
+    _add_required_issues(issues, df, sheet, "Tipo publicación", ["tipo publicacion", "tipo", "tipo_publicacion*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
     _add_positive_integer_issues(issues, df, sheet, ["num paginas", "numero paginas", "num_paginas", "paginas"], allow_range=True)
     _add_non_empty_if_present_issues(issues, df, sheet, ["nipo", "isbn", "doi"])
@@ -248,8 +248,8 @@ def _validate_publicaciones(df: pd.DataFrame, issues: list[ValidationIssue]) -> 
 
 def _validate_proyectos(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PROYECTOS_INVESTIGACION"
-    _add_required_issues(issues, df, sheet, "Codigo", ["codigo", "codigo proyecto", "codigo_proyecto*"])
-    _add_required_issues(issues, df, sheet, "Titulo proyecto", ["titulo proyecto", "titulo", "titulo_proyecto*"])
+    _add_required_issues(issues, df, sheet, "Código", ["codigo", "codigo proyecto", "codigo_proyecto*"])
+    _add_required_issues(issues, df, sheet, "Título proyecto", ["titulo proyecto", "titulo", "titulo_proyecto*"])
     _add_required_issues(issues, df, sheet, "Fecha inicio", ["fecha inicio", "fecha_inicio*"])
     _add_date_parse_issues(issues, df, sheet, ["fecha inicio", "fecha_inicio*"])
     _add_date_parse_issues(issues, df, sheet, ["fecha fin", "fecha_fin"])
@@ -268,7 +268,7 @@ def _validate_proyectos(df: pd.DataFrame, issues: list[ValidationIssue]) -> None
 
 def _validate_informes(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "INFORMES"
-    _add_required_issues(issues, df, sheet, "Titulo informe", ["titulo informe", "titulo", "titulo_informe*"])
+    _add_required_issues(issues, df, sheet, "Título informe", ["titulo informe", "titulo", "titulo_informe*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
 
 
@@ -292,14 +292,14 @@ def _validate_propiedad(df: pd.DataFrame, issues: list[ValidationIssue]) -> None
 
 def _validate_premios(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PREMIOS"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo premio", "titulo_premio*"])
+    _add_required_issues(issues, df, sheet, "Título", ["titulo", "titulo premio", "titulo_premio*"])
     _add_required_issues(issues, df, sheet, "Tipo premio", ["tipo premio", "tipo_premio*"])
     _add_year_issues(issues, df, sheet, ["anio", "ano"])
 
 
 def _validate_pfe(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "PROYECTOS_FIN_ESTUDIOS"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo*"])
+    _add_required_issues(issues, df, sheet, "Título", ["titulo", "titulo*"])
     _add_required_issues(issues, df, sheet, "Tipo proyecto", ["tipo proyecto", "tipo_proyecto*"])
     _add_required_issues(issues, df, sheet, "Autor", ["autor", "autor*"])
     _add_date_order_issues(
@@ -315,8 +315,8 @@ def _validate_pfe(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
 
 def _validate_formacion(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "ACTIVIDADES_FORMACION"
-    _add_required_issues(issues, df, sheet, "Titulo", ["titulo", "titulo*"])
-    _add_required_issues(issues, df, sheet, "Tipo formacion", ["tipo formacion", "tipo_formacion*"])
+    _add_required_issues(issues, df, sheet, "Título", ["titulo", "titulo*"])
+    _add_required_issues(issues, df, sheet, "Tipo formación", ["tipo formacion", "tipo_formacion*"])
     _add_positive_number_issues(issues, df, sheet, ["horas"], allow_zero=False)
     _add_date_order_issues(
         issues,
@@ -331,8 +331,8 @@ def _validate_formacion(df: pd.DataFrame, issues: list[ValidationIssue]) -> None
 
 def _validate_divulgacion(df: pd.DataFrame, issues: list[ValidationIssue]) -> None:
     sheet = "ACTIVIDADES_DIVULGACION"
-    _add_required_issues(issues, df, sheet, "Titulo actividad", ["titulo actividad", "titulo", "titulo_actividad*"])
-    _add_required_issues(issues, df, sheet, "Fecha celebracion", ["fecha celebracion", "fecha_celebracion*"])
+    _add_required_issues(issues, df, sheet, "Título actividad", ["titulo actividad", "titulo", "titulo_actividad*"])
+    _add_required_issues(issues, df, sheet, "Fecha celebración", ["fecha celebracion", "fecha_celebracion*"])
     _add_date_parse_issues(issues, df, sheet, ["fecha celebracion", "fecha_celebracion*"])
     _add_required_issues(issues, df, sheet, "Tipo actividad", ["tipo actividad", "tipo_actividad*"])
 
@@ -350,7 +350,7 @@ VALIDATORS: dict[str, Callable[[pd.DataFrame, list[ValidationIssue]], None]] = {
 
 
 def validate(df_map: dict[str, pd.DataFrame]) -> list[ValidationIssue]:
-    """Ejecuta validaciones por hoja segun reglas de negocio core."""
+    """Ejecuta validaciones por hoja según reglas de negocio core."""
     issues: list[ValidationIssue] = []
     for sheet, df in df_map.items():
         validator = VALIDATORS.get(sheet)
@@ -362,7 +362,7 @@ def validate(df_map: dict[str, pd.DataFrame]) -> list[ValidationIssue]:
 
 def filter_valid_rows(df_map: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.DataFrame], list[ValidationIssue]]:
     """
-    Ejecuta validaciones y elimina filas invalidas por hoja.
+    Ejecuta validaciones y elimina filas inválidas por hoja.
     Regla: si falta una columna obligatoria (fila=0), se descarta la hoja completa para core.
     """
     issues = validate(df_map)
@@ -379,7 +379,7 @@ def filter_valid_rows(df_map: dict[str, pd.DataFrame]) -> tuple[dict[str, pd.Dat
     filtered: dict[str, pd.DataFrame] = {}
     for sheet, df in df_map.items():
         if sheet in drop_all_sheet:
-            # Se mantiene la hoja vacia para que el resumen del upload siga
+            # Se mantiene la hoja vacía para que el resumen del upload siga
             # reflejando su existencia aunque no inserte nada en core.
             filtered[sheet] = df.iloc[0:0].copy()
             continue

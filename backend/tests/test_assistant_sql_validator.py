@@ -9,6 +9,8 @@ ALLOWED_TABLES = {
     "core.publicacion",
     "core.personal_publicacion",
     "core.personal_investigacion",
+    "core.personal_proyecto",
+    "core.proyecto",
 }
 
 
@@ -44,8 +46,44 @@ def test_sql_validator_rejects_forbidden_keyword():
 def test_sql_validator_rejects_unknown_table():
     with pytest.raises(SQLValidationError):
         validate_select_sql(
-            "SELECT * FROM core.proyecto LIMIT 10",
+            "SELECT * FROM core.actividad_divulgacion LIMIT 10",
             allowed_tables=ALLOWED_TABLES,
             default_limit=50,
             max_limit=200,
         )
+
+
+def test_sql_validator_accepts_cte_with_multiple_joins():
+    result = validate_select_sql(
+        """
+        WITH contributions AS (
+          SELECT
+            pi.id,
+            pi.nombre,
+            COUNT(DISTINCT p.id) AS publicaciones,
+            COUNT(DISTINCT pr.codigo) AS proyectos
+          FROM core.personal_investigacion pi
+          LEFT JOIN core.personal_publicacion pp ON pp.id_personal = pi.id
+          LEFT JOIN core.publicacion p ON p.id = pp.id_publicacion
+          LEFT JOIN core.personal_proyecto ppr ON ppr.id_personal = pi.id
+          LEFT JOIN core.proyecto pr ON pr.codigo = ppr.codigo_proyecto
+          GROUP BY pi.id, pi.nombre
+        )
+        SELECT nombre, publicaciones, proyectos
+        FROM contributions
+        WHERE publicaciones > 0 AND proyectos > 0
+        ORDER BY publicaciones DESC, proyectos DESC
+        """,
+        allowed_tables=ALLOWED_TABLES,
+        default_limit=50,
+        max_limit=200,
+    )
+
+    assert result.limit == 50
+    assert result.referenced_tables == (
+        "core.personal_investigacion",
+        "core.personal_publicacion",
+        "core.publicacion",
+        "core.personal_proyecto",
+        "core.proyecto",
+    )

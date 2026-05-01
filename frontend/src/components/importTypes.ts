@@ -1,4 +1,4 @@
-// Tipos compartidos por el flujo de importacion Excel y manual.
+// Tipos compartidos por el flujo de importación Excel y manual.
 export type UploadIssue = {
   sheet: string;
   row: number;

@@ -64,7 +64,7 @@ class AssistantService:
 
     def reindex(self) -> AssistantStatusResponse:
         # Reindexar significa: extraer documentos desde core -> calcular embeddings
-        # -> reconstruir coleccion persistente.
+        # -> reconstruir colección persistente.
         self._ensure_openai_configured()
         with self._reindex_lock:
             with self._connection() as conn:
@@ -98,14 +98,34 @@ class AssistantService:
                     default_limit=settings.ai_sql_default_limit,
                     max_limit=settings.ai_sql_max_limit,
                 )
-                validated_sql = validate_select_sql(
-                    sql_generation.sql,
-                    allowed_tables=allowed_tables(),
-                    default_limit=settings.ai_sql_default_limit,
-                    max_limit=settings.ai_sql_max_limit,
-                )
+                try:
+                    validated_sql = validate_select_sql(
+                        sql_generation.sql,
+                        allowed_tables=allowed_tables(),
+                        default_limit=settings.ai_sql_default_limit,
+                        max_limit=settings.ai_sql_max_limit,
+                    )
+                    sql_rows = self._execute_sql(validated_sql.sql)
+                except (SQLValidationError, psycopg.Error) as first_exc:
+                    repair_generation = self.llm_client.repair_sql(
+                        question=question,
+                        conversation=conversation,
+                        active_tab=payload.active_tab,
+                        schema_context=schema_context,
+                        failed_sql=sql_generation.sql,
+                        error_message=str(first_exc),
+                        default_limit=settings.ai_sql_default_limit,
+                        max_limit=settings.ai_sql_max_limit,
+                    )
+                    validated_sql = validate_select_sql(
+                        repair_generation.sql,
+                        allowed_tables=allowed_tables(),
+                        default_limit=settings.ai_sql_default_limit,
+                        max_limit=settings.ai_sql_max_limit,
+                    )
+                    sql_rows = self._execute_sql(validated_sql.sql)
+                    warnings.append("La primera consulta SQL generada falló y se corrigió automáticamente.")
                 sql_used = validated_sql.sql
-                sql_rows = self._execute_sql(validated_sql.sql)
                 sql_sources = [
                     AssistantSource(
                         source_type="summary",
@@ -132,16 +152,16 @@ class AssistantService:
                         active_tab=payload.active_tab,
                     )
                 except AssistantLLMError as exc:
-                    warnings.append(f"No se pudo recuperar contexto semantico: {exc}")
+                    warnings.append(f"No se pudo recuperar contexto semántico: {exc}")
             else:
-                warnings.append("El indice semantico aun no esta construido. Ejecuta /api/assistant/reindex.")
+                warnings.append("El índice semántico aún no está construido. Ejecuta /api/assistant/reindex.")
 
         if not sql_rows and not rag_sources:
             # Sin evidencia no se inventa respuesta; se devuelve fallo controlado.
             return AssistantChatResponse(
                 answer=(
-                    "No tengo evidencia suficiente para responder con fiabilidad porque no hay resultados SQL validos "
-                    "ni contexto recuperado del indice."
+                    "No tengo evidencia suficiente para responder con fiabilidad porque no hay resultados SQL válidos "
+                    "ni contexto recuperado del índice."
                 ),
                 mode=mode,
                 sql_used=sql_used,
@@ -175,7 +195,7 @@ class AssistantService:
         )
 
     def _execute_sql(self, sql: str) -> list[dict]:
-        # El timeout es local a la transaccion para limitar consultas generadas por el asistente.
+        # El timeout es local a la transacción para limitar consultas generadas por el asistente.
         with self._connection() as conn:
             with conn.transaction():
                 conn.execute(f"SET LOCAL statement_timeout = '{settings.ai_sql_timeout_ms}ms'")
@@ -189,8 +209,8 @@ class AssistantService:
 
     @staticmethod
     def _latest_user_message(payload: AssistantChatRequest) -> str:
-        # La ultima pregunta del usuario es el disparador real de cada respuesta.
+        # La última pregunta del usuario es el disparador real de cada respuesta.
         for message in reversed(payload.messages):
             if message.role == "user":
                 return message.content.strip()
-        raise AssistantConfigurationError("La conversacion no incluye mensajes del usuario.")
+        raise AssistantConfigurationError("La conversación no incluye mensajes del usuario.")

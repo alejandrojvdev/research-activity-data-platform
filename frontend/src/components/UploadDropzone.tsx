@@ -24,7 +24,7 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
       return;
     }
 
-    // Se envia el fichero original para que el backend pueda auditarlo y leerlo.
+    // Se envía el fichero original para que el backend pueda auditarlo y leerlo.
     const body = new FormData();
     body.append("file", file);
 
@@ -66,7 +66,7 @@ export function UploadDropzone({ onUploadComplete }: UploadDropzoneProps) {
         <input {...getInputProps()} />
         <span className="dropzone-kicker">Excel</span>
         <strong>Subir plantilla Excel</strong>
-        <p>Arrastra el fichero aqui o haz clic para seleccionarlo.</p>
+        <p>Arrastra el fichero aquí o haz clic para seleccionarlo.</p>
         <small>{status}</small>
       </section>
 

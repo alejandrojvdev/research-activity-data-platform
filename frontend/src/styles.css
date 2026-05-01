@@ -1658,6 +1658,13 @@ body {
   border-bottom: 1px solid rgba(16, 36, 63, 0.06);
 }
 
+.chart-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .card-heading h2 {
   margin: 0;
   font-size: 1.28rem;
@@ -1665,10 +1672,83 @@ body {
   color: #17375b;
 }
 
+.chart-info-button {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(10, 95, 165, 0.18);
+  border-radius: 999px;
+  background: rgba(10, 95, 165, 0.07);
+  color: #0a5fa5;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.chart-info-button:hover,
+.chart-info-button:focus-visible {
+  background: rgba(10, 95, 165, 0.12);
+  border-color: rgba(10, 95, 165, 0.34);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.chart-info-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(239, 244, 249, 0.72);
+  backdrop-filter: blur(18px);
+}
+
+.chart-info-modal {
+  width: min(520px, 100%);
+  padding: 22px 24px 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(16, 36, 63, 0.1);
+  box-shadow: var(--shadow-float);
+  color: #123354;
+}
+
+.chart-info-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.chart-info-modal h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.12;
+  color: #17375b;
+}
+
+.chart-info-modal p {
+  margin: 0;
+  color: #60758d;
+  line-height: 1.65;
+}
+
 .chart-area {
   margin-top: 0;
   height: 300px;
   min-width: 0;
+  padding: 10px 10px 4px;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(248, 251, 254, 0.96) 0%, rgba(255, 255, 255, 0.98) 100%);
+  border: 1px solid rgba(16, 36, 63, 0.06);
 }
 
 .pie-layout {
@@ -1687,6 +1767,19 @@ body {
 
 .pie-chart-figure .recharts-responsive-container {
   min-width: 0;
+}
+
+.legend-panel {
+  min-width: 0;
+}
+
+.legend-panel > p {
+  margin: 0 0 10px;
+  color: #5f7287;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .legend-list {
@@ -1723,6 +1816,15 @@ body {
 
 .legend-value {
   flex-shrink: 0;
+}
+
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text {
+  color: #5f7287;
+}
+
+.recharts-default-tooltip {
+  overflow: hidden;
 }
 
 .table-card {

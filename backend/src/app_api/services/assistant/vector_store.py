@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,7 @@ class PersistentAssistantIndex:
         self._client = chromadb.PersistentClient(path=str(self.index_dir))
 
     def get_status(self) -> dict[str, Any]:
-        # Parte del estado se persiste en JSON para poder consultarlo sin rehacer el indice.
+        # Parte del estado se persiste en JSON para poder consultarlo sin rehacer el índice.
         stored: dict[str, Any] = {}
         if self.status_path.exists():
             stored = json.loads(self.status_path.read_text(encoding="utf-8"))
@@ -41,7 +42,7 @@ class PersistentAssistantIndex:
         return self.count() > 0
 
     def rebuild(self, documents: list[IndexDocument], embeddings: list[list[float]]) -> dict[str, Any]:
-        # La reconstruccion borra y vuelve a crear la coleccion para mantener
+        # La reconstrucción borra y vuelve a crear la colección para mantener
         # consistencia entre documentos, embeddings y metadata.
         try:
             self._client.delete_collection(self.collection_name)
@@ -95,9 +96,10 @@ class PersistentAssistantIndex:
         schema_sources = self._to_ranked_sources(schema_results)
 
         if active_tab:
-            # La pestana activa actua como sesgo suave, no como filtro duro.
+            # La pestaña activa actúa como sesgo suave, no como filtro duro.
+            normalized_active_tab = _normalize_tab(active_tab)
             for candidate in candidates:
-                if candidate["tab"] == active_tab:
+                if _normalize_tab(candidate["tab"]) == normalized_active_tab:
                     candidate["score"] += 0.08
 
         ranked = sorted(candidates, key=lambda item: item["score"], reverse=True)
@@ -143,3 +145,9 @@ class PersistentAssistantIndex:
 
 def build_index() -> PersistentAssistantIndex:
     return PersistentAssistantIndex(settings.ai_index_dir)
+
+
+def _normalize_tab(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value)
+    without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(without_accents.casefold().split())

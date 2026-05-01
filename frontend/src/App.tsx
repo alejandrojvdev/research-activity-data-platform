@@ -14,14 +14,14 @@ import { PublicationsPage } from "./pages/PublicationsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { ThesesPage } from "./pages/ThesesPage";
 
-// Las pestanas son el mapa principal de dominios del dashboard.
+// Las pestañas son el mapa principal de dominios del dashboard.
 const TABS = [
   "Publicaciones",
   "Autores",
   "Proyectos",
   "Patentes y marcas",
   "Informes",
-  "Divulgacion y formacion",
+  "Divulgación y formación",
   "Premios",
   "TFEs",
 ] as const;
@@ -37,7 +37,7 @@ function getCurrentView(): AppView {
 }
 
 function redirectToDashboard() {
-  // La app usa el hash como navegacion ligera en lugar de un router completo.
+  // La app usa el hash como navegación ligera en lugar de un router completo.
   const dashboardUrl = new URL("index.html#dashboard", window.location.href);
   window.location.assign(dashboardUrl.toString());
 }
@@ -51,7 +51,7 @@ function redirectToLogin() {
 function LoginScreen() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // La pantalla de login actual es visual; no hay autenticacion real.
+    // La pantalla de login actual es visual; no hay autenticación real.
     redirectToDashboard();
   }
 
@@ -69,7 +69,7 @@ function LoginScreen() {
 
           <div className="login-brand-copy">
             <p className="login-brand-kicker">Universidad Carlos III de Madrid</p>
-            <h1>Plataforma de Visualizacion de Datos HULAT</h1>
+            <h1>Plataforma de Visualización de Datos HULAT</h1>
           </div>
 
           <div className="login-brand-bottom">
@@ -85,7 +85,7 @@ function LoginScreen() {
           <div className="login-form-card">
             <div className="login-form-heading">
               <p className="eyebrow login-eyebrow">Acceso</p>
-              <h2>Acceso Personal de Investigacion</h2>
+              <h2>Acceso Personal de Investigación</h2>
             </div>
 
             <form className="login-form" onSubmit={handleSubmit}>
@@ -101,13 +101,13 @@ function LoginScreen() {
               </label>
 
               <label className="login-field">
-                <span>Contrasena</span>
+                <span>Contraseña</span>
                 <input
                   className="login-input"
                   type="password"
                   name="password"
                   autoComplete="off"
-                  placeholder="Introduce tu contrasena"
+                  placeholder="Introduce tu contraseña"
                 />
               </label>
 
@@ -153,7 +153,7 @@ function DashboardScreen() {
           <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" className="topbar-logo" />
           <div className="topbar-brand-copy">
             <strong>HULAT</strong>
-            <span>Plataforma de visualizacion de datos</span>
+            <span>Plataforma de visualización de datos</span>
           </div>
         </div>
 
@@ -172,7 +172,7 @@ function DashboardScreen() {
 
         <div className="topbar-actions">
           <button className="topbar-logout-button" type="button" onClick={redirectToLogin}>
-            Cerrar sesion
+            Cerrar sesión
           </button>
 
           <button
@@ -187,8 +187,8 @@ function DashboardScreen() {
 
       <main className="dashboard-content">
         <div className="dashboard-surface">
-          {/* Cada pagina consume su propio endpoint summary y se vuelve a montar
-              cuando refreshToken cambia tras una importacion. */}
+          {/* Cada página consume su propio endpoint summary y se vuelve a montar
+              cuando refreshToken cambia tras una importación. */}
           {activeTab === "Publicaciones" ? (
             <PublicationsPage key={`publications-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} />
           ) : null}
@@ -198,7 +198,7 @@ function DashboardScreen() {
           {activeTab === "Proyectos" ? <ProjectsPage key={`projects-${dashboardRefreshToken}`} /> : null}
           {activeTab === "Patentes y marcas" ? <PropertyPage key={`property-${dashboardRefreshToken}`} /> : null}
           {activeTab === "Informes" ? <ReportsPage key={`reports-${dashboardRefreshToken}`} /> : null}
-          {activeTab === "Divulgacion y formacion" ? <EngagementPage key={`engagement-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "Divulgación y formación" ? <EngagementPage key={`engagement-${dashboardRefreshToken}`} /> : null}
           {activeTab === "Premios" ? <AwardsPage key={`awards-${dashboardRefreshToken}`} /> : null}
           {activeTab === "TFEs" ? <ThesesPage key={`theses-${dashboardRefreshToken}`} /> : null}
         </div>
@@ -215,7 +215,7 @@ function DashboardScreen() {
           >
             <div className="dashboard-modal-header">
               <div>
-                <p className="eyebrow">Importacion</p>
+                <p className="eyebrow">Importación</p>
                 <h2 id="dashboard-import-title">Importar datos a la plataforma</h2>
               </div>
 

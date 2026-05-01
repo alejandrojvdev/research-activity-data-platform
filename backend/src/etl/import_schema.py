@@ -1,4 +1,4 @@
-"""Metadatos compartidos para importacion Excel y formularios manuales."""
+"""Metadatos compartidos para importación Excel y formularios manuales."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -32,10 +32,10 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
         label="Publicaciones",
         description="Alta manual de publicaciones con los mismos campos de la hoja Excel.",
         fields=(
-            ImportField("titulo_publicacion*", "Titulo publicacion", required=True),
+            ImportField("titulo_publicacion*", "Título publicación", required=True),
             ImportField(
                 "tipo_publicacion*",
-                "Tipo publicacion",
+                "Tipo publicación",
                 required=True,
                 options=(
                     "Artículo en revista internacional",
@@ -43,7 +43,7 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
                     "Libro nacional",
                 ),
             ),
-            ImportField("anio", "Anio", required=False, input_type="number", min_value=1900),
+            ImportField("anio", "Año", required=False, input_type="number", min_value=1900),
             ImportField(
                 "autores",
                 "Autores",
@@ -53,8 +53,8 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
             ),
             ImportField("editorial", "Editorial", required=False),
             ImportField("revista_referencia", "Revista referencia", required=False),
-            ImportField("descripcion", "Descripcion", required=False, input_type="textarea"),
-            ImportField("num_paginas", "Numero de paginas", required=False, input_type="number", min_value=1),
+            ImportField("descripcion", "Descripción", required=False, input_type="textarea"),
+            ImportField("num_paginas", "Número de páginas", required=False, input_type="number", min_value=1),
             ImportField("propiedad_intelectual", "Propiedad intelectual", required=False),
             ImportField("doi", "DOI", required=False),
             ImportField("isbn", "ISBN", required=False),
@@ -63,11 +63,11 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
     ),
     ImportSheet(
         name="PROYECTOS_INVESTIGACION",
-        label="Proyectos de investigacion",
+        label="Proyectos de investigación",
         description="Alta manual de proyectos con la misma estructura de la hoja Excel.",
         fields=(
-            ImportField("codigo_proyecto*", "Codigo proyecto", required=True),
-            ImportField("titulo_proyecto*", "Titulo proyecto", required=True),
+            ImportField("codigo_proyecto*", "Código proyecto", required=True),
+            ImportField("titulo_proyecto*", "Título proyecto", required=True),
             ImportField("fecha_inicio*", "Fecha inicio", required=True, input_type="date"),
             ImportField("fecha_fin", "Fecha fin", required=False, input_type="date"),
             ImportField(
@@ -77,7 +77,7 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
                 input_type="textarea",
             ),
             ImportField("entidad_financiadora", "Entidad financiadora", required=False),
-            ImportField("financiacion", "Financiacion", required=False, input_type="number", min_value=0),
+            ImportField("financiacion", "Financiación", required=False, input_type="number", min_value=0),
             ImportField("comentarios", "Comentarios", required=False, input_type="textarea"),
         ),
     ),
@@ -93,16 +93,16 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
                 options=("patentes y registros de software", "registros de marca"),
             ),
             ImportField("nombre*", "Nombre", required=True),
-            ImportField("fecha_concesion", "Fecha concesion", required=False, input_type="date"),
+            ImportField("fecha_concesion", "Fecha concesión", required=False, input_type="date"),
             ImportField("personal involucrado", "Personal involucrado", required=False, input_type="textarea"),
             ImportField("empresas_explotadoras", "Empresas explotadoras", required=False),
             ImportField("entidades_titulares", "Entidades titulares", required=False),
-            ImportField("num_registro", "Numero de registro", required=False),
-            ImportField("num_solicitud", "Numero de solicitud", required=False),
+            ImportField("num_registro", "Número de registro", required=False),
+            ImportField("num_solicitud", "Número de solicitud", required=False),
             ImportField("fecha_solicitud", "Fecha solicitud", required=False, input_type="date"),
-            ImportField("pais", "Pais", required=False),
+            ImportField("pais", "País", required=False),
             ImportField("marca_nacional", "Marca nacional", required=False),
-            ImportField("descripcion", "Descripcion", required=False, input_type="textarea"),
+            ImportField("descripcion", "Descripción", required=False, input_type="textarea"),
         ),
     ),
     ImportSheet(
@@ -110,19 +110,19 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
         label="Informes",
         description="Alta manual de informes con los campos visibles en la plantilla.",
         fields=(
-            ImportField("titulo_informe*", "Titulo informe", required=True),
-            ImportField("anio", "Anio", required=False, input_type="number", min_value=1900),
+            ImportField("titulo_informe*", "Título informe", required=True),
+            ImportField("anio", "Año", required=False, input_type="number", min_value=1900),
             ImportField("autores", "Autores", required=False, input_type="textarea"),
-            ImportField("descripcion", "Descripcion", required=False, input_type="textarea"),
+            ImportField("descripcion", "Descripción", required=False, input_type="textarea"),
         ),
     ),
     ImportSheet(
         name="ACTIVIDADES_DIVULGACION",
-        label="Actividades de divulgacion",
-        description="Alta manual de actividades de divulgacion con la estructura del Excel.",
+        label="Actividades de divulgación",
+        description="Alta manual de actividades de divulgación con la estructura del Excel.",
         fields=(
-            ImportField("titulo_actividad*", "Titulo actividad", required=True),
-            ImportField("fecha_celebracion", "Fecha celebracion", required=True, input_type="date"),
+            ImportField("titulo_actividad*", "Título actividad", required=True),
+            ImportField("fecha_celebracion", "Fecha celebración", required=True, input_type="date"),
             ImportField(
                 "tipo_actividad*",
                 "Tipo actividad",
@@ -139,7 +139,7 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
             ImportField("tipo_impacto", "Tipo impacto", required=False),
             ImportField(
                 "ambito_geografico",
-                "Ambito geografico",
+                "Ámbito geográfico",
                 required=False,
                 options=("nacional", "europeo", "internacional"),
             ),
@@ -149,13 +149,13 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
     ),
     ImportSheet(
         name="ACTIVIDADES_FORMACION",
-        label="Actividades de formacion",
-        description="Alta manual de actividades de formacion con la estructura del Excel.",
+        label="Actividades de formación",
+        description="Alta manual de actividades de formación con la estructura del Excel.",
         fields=(
-            ImportField("titulo*", "Titulo", required=True),
+            ImportField("titulo*", "Título", required=True),
             ImportField(
                 "tipo_formacion*",
-                "Tipo formacion",
+                "Tipo formación",
                 required=True,
                 options=("curso", "taller"),
             ),
@@ -163,13 +163,13 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
             ImportField("fecha_fin", "Fecha fin", required=False, input_type="date"),
             ImportField("horas", "Horas", required=False, input_type="number", min_value=0),
             ImportField("entidad_acogedora", "Entidad acogedora", required=False),
-            ImportField("ubicacion", "Ubicacion", required=False),
+            ImportField("ubicacion", "Ubicación", required=False),
         ),
     ),
     ImportSheet(
         name="PREMIOS",
         label="Premios",
-        description="Alta manual de premios segun la hoja de la plantilla.",
+        description="Alta manual de premios según la hoja de la plantilla.",
         fields=(
             ImportField(
                 "tipo_premio*",
@@ -177,10 +177,10 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
                 required=True,
                 options=("recibido", "otorgado"),
             ),
-            ImportField("titulo_premio*", "Titulo premio", required=True),
-            ImportField("anio", "Anio", required=False, input_type="number", min_value=1900),
+            ImportField("titulo_premio*", "Título premio", required=True),
+            ImportField("anio", "Año", required=False, input_type="number", min_value=1900),
             ImportField("convocatoria", "Convocatoria", required=False),
-            ImportField("categoria", "Categoria", required=False),
+            ImportField("categoria", "Categoría", required=False),
             ImportField("personal involucrado", "Personal involucrado", required=False, input_type="textarea"),
         ),
     ),
@@ -189,7 +189,7 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
         label="Proyectos fin de estudios",
         description="Alta manual de TFG, TFM u otros proyectos fin de estudios.",
         fields=(
-            ImportField("titulo*", "Titulo", required=True),
+            ImportField("titulo*", "Título", required=True),
             ImportField(
                 "tipo_proyecto*",
                 "Tipo proyecto",
@@ -197,11 +197,11 @@ IMPORT_SHEETS: tuple[ImportSheet, ...] = (
                 options=("Trabajo Fin de Grado (TFG)", "Trabajo Fin de Máster (TFM)", "Tesis doctoral"),
             ),
             ImportField("autor*", "Autor", required=True),
-            ImportField("fecha_publicacion", "Fecha publicacion", required=False, input_type="date"),
+            ImportField("fecha_publicacion", "Fecha publicación", required=False, input_type="date"),
             ImportField("fecha_defensa", "Fecha defensa", required=False, input_type="date"),
             ImportField("director", "Director", required=False),
             ImportField("tutor", "Tutor", required=False),
-            ImportField("info", "Informacion adicional", required=False, input_type="textarea"),
+            ImportField("info", "Información adicional", required=False, input_type="textarea"),
         ),
     ),
 )
@@ -211,7 +211,7 @@ IMPORT_SHEETS_BY_NAME = {sheet.name: sheet for sheet in IMPORT_SHEETS}
 
 
 def list_import_sheets() -> list[dict[str, Any]]:
-    # La API devuelve este payload al frontend para renderizar formularios dinamicos.
+    # La API devuelve este payload al frontend para renderizar formularios dinámicos.
     return [asdict(sheet) for sheet in IMPORT_SHEETS]
 
 

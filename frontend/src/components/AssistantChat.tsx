@@ -29,7 +29,7 @@ function buildRequestMessages(entries: ChatEntry[]): AssistantMessage[] {
 }
 
 export function AssistantChat({ activeTab }: AssistantChatProps) {
-  // Drawer conversacional que contextualiza cada pregunta con la pestana activa.
+  // Drawer conversacional que contextualiza cada pregunta con la pestaña activa.
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState("");
@@ -90,7 +90,7 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
     setIsSending(true);
 
     try {
-      // Se envia el historial visible para permitir continuidad conversacional.
+      // Se envía el historial visible para permitir continuidad conversacional.
       const response = await sendAssistantMessage({
         messages: buildRequestMessages(nextMessages),
         active_tab: activeTab,
@@ -121,14 +121,14 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
   }
 
   async function handleReindex() {
-    // Permite regenerar el indice semantico desde la propia UI.
+    // Permite regenerar el índice semántico desde la propia UI.
     setIsReindexing(true);
     setError(null);
     try {
       const nextStatus = await reindexAssistant();
       setStatus(nextStatus);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo reconstruir el indice");
+      setError(err instanceof Error ? err.message : "No se pudo reconstruir el índice");
     } finally {
       setIsReindexing(false);
     }
@@ -172,14 +172,17 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
                 <h3>¿En qué puedo ayudarte?</h3>
                 <p>Pregunta sobre publicaciones, autores, proyectos, premios, informes, actividades o TFEs.</p>
                 <div className="assistant-suggestion-grid">
-                  <button type="button" onClick={() => setInput("Que autores tienen mas publicaciones?")}>
-                    Que autores tienen mas publicaciones?
+                  <button type="button" onClick={() => setInput("¿Qué autores tienen más publicaciones?")}>
+                    ¿Qué autores tienen más publicaciones?
                   </button>
-                  <button type="button" onClick={() => setInput("Resume la actividad de divulgacion mas reciente")}>
-                    Resume la actividad de divulgacion mas reciente
+                  <button type="button" onClick={() => setInput("Resume la actividad de divulgación más reciente")}>
+                    Resume la actividad de divulgación más reciente
                   </button>
-                  <button type="button" onClick={() => setInput("Que insights relevantes puedes sacar de premios, publicaciones y proyectos?")}>
-                    Que insights relevantes puedes sacar de premios, publicaciones y proyectos?
+                  <button
+                    type="button"
+                    onClick={() => setInput("¿Qué insights relevantes puedes sacar de premios, publicaciones y proyectos?")}
+                  >
+                    ¿Qué insights relevantes puedes sacar de premios, publicaciones y proyectos?
                   </button>
                 </div>
               </div>

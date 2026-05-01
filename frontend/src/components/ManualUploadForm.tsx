@@ -86,7 +86,7 @@ export function ManualUploadForm({
       return;
     }
 
-    // El dialogo refleja el mismo resumen de incidencias que una carga Excel.
+    // El diálogo refleja el mismo resumen de incidencias que una carga Excel.
     setDialogOpen(true);
     setPhase("uploading");
     setResult(null);
@@ -121,7 +121,7 @@ export function ManualUploadForm({
           </div>
         ) : null}
 
-        {loadingSchema ? <p className="inline-loading">Cargando configuracion del formulario...</p> : null}
+        {loadingSchema ? <p className="inline-loading">Cargando configuración del formulario...</p> : null}
         {schemaError ? <p className="inline-error">{schemaError}</p> : null}
 
         {!loadingSchema && !schemaError && selectedSheet ? (
@@ -166,7 +166,7 @@ export function ManualUploadForm({
                         }))
                       }
                     >
-                      <option value="">{field.required ? "Selecciona una opcion" : "Sin especificar"}</option>
+                      <option value="">{field.required ? "Selecciona una opción" : "Sin especificar"}</option>
                       {field.options?.map((option) => (
                         <option key={option} value={option}>
                           {option}
@@ -219,7 +219,7 @@ export function ManualUploadForm({
       <UploadResultDialog
         open={dialogOpen}
         title={selectedSheet ? `Entrada manual - ${selectedSheet.label}` : "Entrada manual"}
-        eyebrow="Importacion manual"
+        eyebrow="Importación manual"
         phase={phase}
         result={result}
         errorDetail={errorDetail}
