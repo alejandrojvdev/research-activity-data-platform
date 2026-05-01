@@ -11,6 +11,7 @@ ALLOWED_TABLES = {
     "core.personal_investigacion",
     "core.personal_proyecto",
     "core.proyecto",
+    "core.proyecto_fin_estudios",
 }
 
 
@@ -87,3 +88,23 @@ def test_sql_validator_accepts_cte_with_multiple_joins():
         "core.personal_proyecto",
         "core.proyecto",
     )
+
+
+def test_sql_validator_ignores_extract_from_when_collecting_tables():
+    result = validate_select_sql(
+        """
+        SELECT EXTRACT(YEAR FROM core.proyecto_fin_estudios.fecha_defensa)::INTEGER AS anio,
+               COUNT(*) AS total
+        FROM core.proyecto_fin_estudios
+        WHERE core.proyecto_fin_estudios.fecha_defensa IS NOT NULL
+        GROUP BY anio
+        ORDER BY total DESC
+        LIMIT 1
+        """,
+        allowed_tables=ALLOWED_TABLES,
+        default_limit=50,
+        max_limit=200,
+    )
+
+    assert result.limit == 1
+    assert result.referenced_tables == ("core.proyecto_fin_estudios",)

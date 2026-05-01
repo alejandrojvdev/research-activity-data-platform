@@ -22,6 +22,10 @@ FORBIDDEN_PATTERNS = (
 
 CTE_PATTERN = re.compile(r"(?:\bWITH\s+|,\s*)([a-z_][a-z0-9_]*)\s+AS\s*\(", re.IGNORECASE)
 TABLE_REF_PATTERN = re.compile(r"\b(?:from|join)\s+([a-z_][a-z0-9_\.]*)", re.IGNORECASE)
+EXTRACT_FROM_PATTERN = re.compile(
+    r"\bextract\s*\(\s*[a-z_][a-z0-9_]*\s+from\s+[a-z_][a-z0-9_\.]*\s*\)",
+    re.IGNORECASE,
+)
 LIMIT_PATTERN = re.compile(r"\blimit\s+(\d+)\b", re.IGNORECASE)
 
 
@@ -42,6 +46,13 @@ def _strip_code_fences(sql: str) -> str:
         cleaned = re.sub(r"^```[a-zA-Z]*\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
     return cleaned.strip()
+
+
+def _mask_extract_from_clauses(sql: str) -> str:
+    # EXTRACT(YEAR FROM table.column) contiene un FROM que no referencia tablas.
+    # Se enmascara conservando la longitud para que el resto de validaciones vea
+    # solo los FROM/JOIN estructurales de la consulta.
+    return EXTRACT_FROM_PATTERN.sub(lambda match: " " * len(match.group(0)), sql)
 
 
 def validate_select_sql(
@@ -70,9 +81,10 @@ def validate_select_sql(
     if not re.match(r"^\s*(select|with)\b", lowered):
         raise SQLValidationError("Solo se permiten consultas SELECT o WITH ... SELECT.")
 
-    cte_names = {match.group(1).lower() for match in CTE_PATTERN.finditer(cleaned)}
+    table_scan_sql = _mask_extract_from_clauses(cleaned)
+    cte_names = {match.group(1).lower() for match in CTE_PATTERN.finditer(table_scan_sql)}
     referenced_tables: list[str] = []
-    for match in TABLE_REF_PATTERN.finditer(cleaned):
+    for match in TABLE_REF_PATTERN.finditer(table_scan_sql):
         raw_name = match.group(1).strip().rstrip(",")
         normalized = raw_name.lower()
         if normalized in cte_names:
