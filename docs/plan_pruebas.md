@@ -153,10 +153,14 @@ Resultado comprobado:
 - No se invoca OpenAI en tests automaticos. Es una decision correcta para mantener pruebas reproducibles; las pruebas con API key real deben ser smoke/manuales.
 - `npm audit` reporta vulnerabilidades en dependencias (`lodash` en produccion y tambien `vite`, `postcss`, `picomatch` en desarrollo). Esto queda fuera del plan de pruebas, pero deberia tratarse como tarea de mantenimiento de dependencias.
 
-## Siguiente incremento recomendado
+## Lineas futuras
+
+Como trabajo futuro, la suite podria ampliarse en varias direcciones si el proyecto evolucionase hacia un entorno de produccion o mantenimiento continuado:
 
 1. Crear fixture Docker de BD de test con datos minimos de publicaciones, autores, proyectos y divulgacion.
 2. Anadir una prueba de integracion real para `GET /api/insights/publications`.
 3. Anadir una prueba de upload Excel con un fichero pequeno de ejemplo y comprobar auditoria + inserciones.
 4. Anadir un smoke E2E con Playwright para dashboard, importacion manual mockeada y asistente mockeado.
 5. Incorporar estos comandos a CI: backend pytest, frontend vitest, frontend build.
+
+Estas lineas no se consideran necesarias para validar el alcance actual del TFG; sirven para explicar como podria reforzarse la estrategia de pruebas si el sistema siguiera creciendo.
