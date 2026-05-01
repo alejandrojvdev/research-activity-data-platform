@@ -915,11 +915,21 @@ LIMIT 20;
 
 ## 18. Testing
 
-### Ejecutar todo
+### Ejecutar backend
 
 ```bash
-pytest backend/tests
+.\.venv\Scripts\python.exe -m pytest backend\tests
 ```
+
+### Ejecutar frontend
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+El plan de pruebas completo esta documentado en `docs/plan_pruebas.md`.
 
 ### Tests especialmente utiles para entender el proyecto
 

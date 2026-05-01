@@ -60,7 +60,7 @@ async def test_manual_upload_builds_dataframe_and_reuses_import_pipeline(monkeyp
         sheet="PUBLICACIONES",
         values={
             "titulo_publicacion*": "Articulo de prueba",
-            "tipo_publicacion*": "Articulo",
+            "tipo_publicacion*": "Libro nacional",
             "anio": "2024",
         },
     )
@@ -81,7 +81,7 @@ async def test_manual_upload_builds_dataframe_and_reuses_import_pipeline(monkeyp
         "autores",
     ]
     assert dataframe.iloc[0]["titulo_publicacion*"] == "Articulo de prueba"
-    assert dataframe.iloc[0]["tipo_publicacion*"] == "Articulo"
+    assert dataframe.iloc[0]["tipo_publicacion*"] == "Libro nacional"
     assert dataframe.iloc[0]["anio"] == "2024"
     assert dataframe.iloc[0]["autores"] == ""
     assert captured["source_file"] == "manual_publicaciones.json"
@@ -107,7 +107,7 @@ def test_manual_dataframe_keeps_both_divulgacion_fields():
         {
             "titulo_actividad*": "Jornada 1",
             "fecha_celebracion": "2024-05-12",
-            "tipo_actividad*": "Charla",
+            "tipo_actividad*": "Seminarios",
             "tipo_impacto": "Institucional",
             "ambito_geografico": "Nacional",
         },
