@@ -3694,6 +3694,55 @@ td {
   color: var(--text-soft);
 }
 
+:root[data-theme="dark"] .dashboard-modal-backdrop,
+:root[data-theme="dark"] .upload-dialog-backdrop {
+  background: rgba(3, 8, 14, 0.72);
+}
+
+:root[data-theme="dark"] .import-option-card {
+  background:
+    linear-gradient(180deg, rgba(24, 36, 52, 0.98) 0%, rgba(16, 24, 34, 0.98) 100%);
+  border-color: rgba(184, 198, 216, 0.16);
+}
+
+:root[data-theme="dark"] .import-option-card-emphasis {
+  background:
+    radial-gradient(circle at top right, rgba(67, 154, 220, 0.16), transparent 34%),
+    linear-gradient(180deg, rgba(24, 36, 52, 0.98) 0%, rgba(16, 24, 34, 0.98) 100%);
+}
+
+:root[data-theme="dark"] .import-option-kicker,
+:root[data-theme="dark"] .dropzone-kicker {
+  color: #8cc8ff;
+}
+
+:root[data-theme="dark"] .import-panel-intro p,
+:root[data-theme="dark"] .import-option-copy p,
+:root[data-theme="dark"] .dropzone p,
+:root[data-theme="dark"] .dropzone small {
+  color: var(--text-medium);
+}
+
+:root[data-theme="dark"] .dropzone {
+  background: rgba(67, 154, 220, 0.08);
+  border-color: rgba(106, 183, 255, 0.38);
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .dropzone.active,
+:root[data-theme="dark"] .dropzone:hover {
+  background: rgba(67, 154, 220, 0.14);
+  border-color: rgba(106, 183, 255, 0.62);
+}
+
+:root[data-theme="dark"] .secondary-button,
+:root[data-theme="dark"] .dialog-close {
+  background: rgba(232, 238, 246, 0.08);
+  border-color: rgba(184, 198, 216, 0.2);
+  color: var(--text-strong);
+  box-shadow: none;
+}
+
 @media (max-width: 1280px) {
   .metrics-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
