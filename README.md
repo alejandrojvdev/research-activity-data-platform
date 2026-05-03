@@ -8,7 +8,8 @@ Este repositorio implementa una plataforma web para:
 - validarlos y transformarlos con un pipeline ETL,
 - almacenarlos en PostgreSQL con un modelo `stg` + `core`,
 - exponerlos mediante una API FastAPI,
-- visualizarlos en un dashboard React,
+- visualizarlos en un dashboard React orientado a consulta,
+- gestionar operaciones administrativas desde una vista separada,
 - y consultarlos con un asistente IA hibrido basado en `Text-to-SQL` + `RAG`.
 
 El proyecto forma parte de un TFG de Ingenieria Informatica orientado a la gestion de datos de investigacion para el grupo HULAT / UC3M.
@@ -63,18 +64,18 @@ La idea central del proyecto es separar claramente:
 ### Importacion y calidad del dato
 
 - Carga de ficheros Excel con varias hojas de dominio.
-- Carga manual mediante formularios web.
+- Carga manual mediante formularios web desde la vista administrativa.
 - Registro de auditoria de cada carga en `stg.load_audit`.
 - Validaciones por hoja antes de insertar en `core`.
 - Normalizacion de nombres de personal investigador.
-- Deteccion y revision manual de posibles duplicados de autores.
+- Deteccion y revision manual de posibles duplicados de autores desde la vista administrativa.
 
 ### Persistencia y consulta
 
 - Esquema `stg` para staging flexible.
 - Esquema `core` normalizado para explotacion.
 - Consultas agregadas para dashboard por dominio.
-- Eliminacion de publicaciones desde la interfaz.
+- Endpoint preparado para eliminacion de publicaciones.
 
 ### Analitica y asistencia
 
@@ -83,6 +84,14 @@ La idea central del proyecto es separar claramente:
 - Modo SQL para preguntas agregadas y cuantitativas.
 - Modo RAG para preguntas semanticas o descriptivas.
 - Modo hibrido para combinar resultados SQL y contexto textual.
+
+### Vista administrativa
+
+- Acceso desde el dashboard con el boton `Ver vista admin`, una vez autenticado el usuario.
+- Ruta ligera `index.html#admin`, sin integracion real con RBAC para no ampliar el alcance del TFG.
+- Panel unico de acciones administrativas que abre cada operacion en un modal.
+- Acciones disponibles: revision de duplicados, importacion de datos, reindexado del asistente IA, gestion visual de usuarios/accesos, auditoria visual de cargas y diseno futuro de borrados/recuperacion.
+- Reutilizacion de endpoints y componentes ya existentes: no duplica logica de backend.
 
 ---
 
@@ -179,9 +188,9 @@ La API vive en `backend/src/app_api`.
 
 El frontend vive en `frontend/src`.
 
-- `App.tsx`: define pantalla de login simple, dashboard por pestanas, panel de importacion y drawer del asistente.
+- `App.tsx`: define pantalla de login simple, dashboard por pestanas, vista admin por hash y drawer del asistente.
 - `api/client.ts`: cliente HTTP y contratos TypeScript.
-- `pages/*.tsx`: una pagina por dominio.
+- `pages/*.tsx`: paginas de dominio, `AdminPage.tsx` y revision de duplicados.
 - `components/*.tsx`: tablas, metricas, graficos, importacion y chat.
 
 ### 5.5 Infraestructura
@@ -479,16 +488,17 @@ La carga en `core` intenta ser **idempotente a nivel semantico**:
 El frontend no usa React Router. La pantalla principal se decide con el hash:
 
 - `index.html` -> login simple,
-- `index.html#dashboard` -> dashboard principal.
+- `index.html#dashboard` -> dashboard principal de consulta,
+- `index.html#admin` -> vista administrativa de operaciones.
 
 La autenticacion es deliberadamente minima:
 
 - el login y el registro llaman a `/auth/login` y `/auth/register`,
 - el token JWT se guarda en `localStorage`,
 - el cliente API adjunta `Authorization: Bearer <token>` en las llamadas al backend,
-- y el dashboard queda protegido por el estado de sesion del frontend.
+- y el dashboard y la vista admin quedan protegidos por el estado de sesion del frontend.
 
-En un sistema productivo podria evolucionar a cookies httpOnly, SSO corporativo UC3M y gestion de permisos mas completa.
+La vista admin no comprueba el rol real del usuario. Es una decision de alcance: sirve para mostrar donde vivirian las operaciones administrativas sin implementar un sistema RBAC completo. En un sistema productivo podria evolucionar a cookies httpOnly, SSO corporativo UC3M y gestion de permisos mas completa.
 
 ### 10.2 Pestanas principales
 
@@ -509,10 +519,27 @@ Cada pagina:
 - renderiza graficos con `recharts`,
 - y muestra una tabla de detalle.
 
-### 10.3 Componentes clave
+El dashboard se mantiene como zona de consulta. Las acciones que modifican o mantienen datos se han movido a la vista admin.
 
-- `AssistantChat.tsx`: drawer del asistente, estado del chat y reindex.
-- `ImportPanel.tsx`: selector entre formulario manual y Excel.
+### 10.3 Vista admin
+
+La vista admin (`AdminPage.tsx`) concentra operaciones que no deberian aparecer en la vista de investigadores:
+
+- revision manual de autores duplicados, usando los endpoints de `routers/authors.py`,
+- importacion Excel o manual, usando `ImportPanel`, `UploadDropzone` y `ManualUploadForm`,
+- reindexado del asistente IA, usando `/api/assistant/reindex`,
+- gestion visual de usuarios y roles preparada para una evolucion futura,
+- auditoria visual de cargas basada en el ultimo resultado de importacion de la sesion,
+- bloque visual de borrados y recuperacion como diseno futuro.
+
+La pantalla muestra solo un panel de acciones. Cada accion abre un modal con su contenido para no sobrecargar la pagina principal.
+
+### 10.4 Componentes clave
+
+- `AdminPage.tsx`: panel de acciones administrativas y modales de operacion.
+- `DuplicateReviewPage.tsx`: revision manual y fusion/descarte de candidatos duplicados.
+- `AssistantChat.tsx`: drawer del asistente y estado del chat.
+- `ImportPanel.tsx`: selector entre formulario manual y Excel, usado desde admin.
 - `ManualUploadForm.tsx`: formulario dinamico basado en `fetchManualImportSchema()`.
 - `UploadDropzone.tsx`: subida drag and drop.
 - `UploadResultDialog.tsx`: resumen de importacion e incidencias.
@@ -573,6 +600,8 @@ POST /api/authors/duplicates/{candidate_id}/keep
 POST /api/authors/duplicates/{candidate_id}/discard
 ```
 
+Estos endpoints se consumen desde la accion administrativa de revision de duplicados.
+
 ### 11.6 Uploads
 
 ```http
@@ -581,6 +610,8 @@ POST /api/uploads/excel
 POST /api/uploads/manual
 ```
 
+Estos endpoints se consumen desde la accion administrativa de importacion.
+
 ### 11.7 Asistente
 
 ```http
@@ -588,6 +619,8 @@ GET /api/assistant/status
 POST /api/assistant/reindex
 POST /api/assistant/chat
 ```
+
+El chat se usa desde el dashboard. El estado y reindexado del asistente se muestran como operacion administrativa.
 
 ---
 
@@ -709,7 +742,9 @@ Roles preparados:
 - `admin`
 - `investigador`
 
-Los registros nuevos reciben el rol `investigador`. El backend incluye dependencias reutilizables (`get_current_user`, `get_current_active_user`, `require_roles`) para una futura evolucion hacia RBAC, pero no implementa un panel de roles ni permisos avanzados.
+Los registros nuevos reciben el rol `investigador`. El backend incluye dependencias reutilizables (`get_current_user`, `get_current_active_user`, `require_roles`) para una futura evolucion hacia RBAC.
+
+La vista admin actual es deliberadamente visual y de alcance acotado: se puede abrir por cualquier usuario autenticado y muestra una gestion de usuarios/accesos de ejemplo, pero no implementa CRUD real de usuarios ni enforcement de permisos por rol.
 
 Ejemplo de registro:
 
@@ -921,8 +956,11 @@ curl -X POST http://localhost:8000/api/assistant/reindex
 2. abrir `http://localhost:8080`,
 3. comprobar `http://localhost:8000/health`,
 4. revisar varias pestanas del dashboard,
-5. probar una importacion,
-6. abrir el asistente y lanzar preguntas SQL, RAG e hibridas.
+5. entrar en `Ver vista admin`,
+6. probar una importacion desde el modal de importacion,
+7. revisar duplicados desde el modal de calidad del dato,
+8. reindexar el asistente desde el modal de asistente IA si hay `OPENAI_API_KEY`,
+9. volver al dashboard y lanzar preguntas SQL, RAG e hibridas.
 
 ---
 
@@ -1032,11 +1070,13 @@ El plan de pruebas completo esta documentado en `docs/plan_pruebas.md`.
 - Sin ORM: el acceso a datos se hace con SQL directo sobre `psycopg`.
 - ETL y API comparten logica: se prioriza coherencia sobre separacion fisica de servicios.
 - Dashboard con endpoints agregados: se evita cargar logica de negocio en el frontend.
+- Separacion de vistas: el dashboard queda orientado a consulta y la vista admin concentra operaciones de mantenimiento.
+- Vista admin sin RBAC real: se modela la experiencia futura sin convertir la autenticacion en el foco del proyecto.
 
 ### Limites actuales
 
 - no hay recuperacion de contrasena, verificacion por email, OAuth, SSO UC3M ni refresh tokens complejos,
-- no hay gestion avanzada de roles; solo queda preparado el campo `role` y la dependencia `require_roles`,
+- no hay gestion avanzada de roles; existe una vista admin visual, pero no enforcement real de permisos ni administracion persistente de usuarios,
 - no hay migraciones versionadas del esquema; el sistema se apoya en SQL de inicializacion y ajustes defensivos en runtime,
 - el asistente depende de OpenAI para embeddings, SQL y sintesis,
 - el frontend usa navegacion simple por hash y no un router completo.
@@ -1052,7 +1092,8 @@ Si vas a estudiar el codigo en profundidad, el orden mas util es:
 5. `backend/src/app_api/routers/insights.py`
 6. `backend/src/app_api/services/assistant/service.py`
 7. `frontend/src/App.tsx`
-8. `frontend/src/api/client.ts`
+8. `frontend/src/pages/AdminPage.tsx`
+9. `frontend/src/api/client.ts`
 
 ---
 
