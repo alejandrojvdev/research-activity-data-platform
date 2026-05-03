@@ -7,9 +7,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import pandas as pd
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from app_api.auth.dependencies import get_current_active_user
+from app_api.auth.schemas import UserPublic
 from app_api.services.assistant import get_assistant_service
 from app_api.services.assistant.errors import AssistantConfigurationError
 from etl.extract.excel_reader import read_excel
@@ -110,6 +112,7 @@ async def get_manual_import_schema() -> dict[str, object]:
 async def upload_excel(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    _current_user: UserPublic = Depends(get_current_active_user),
 ) -> dict[str, object]:
     # El fichero se guarda temporalmente solo para reutilizar el lector ETL
     # y poder registrar la carga con hash y tamano reales.
@@ -141,6 +144,7 @@ async def upload_excel(
 async def upload_manual(
     payload: ManualUploadPayload,
     background_tasks: BackgroundTasks,
+    _current_user: UserPublic = Depends(get_current_active_user),
 ) -> dict[str, object]:
     # La carga manual se transforma primero a un DataFrame con la misma forma
     # que una hoja Excel para reaprovechar el mismo pipeline ETL.

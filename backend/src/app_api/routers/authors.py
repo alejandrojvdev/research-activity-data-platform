@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 import psycopg
 from pydantic import BaseModel
 
+from app_api.auth.dependencies import get_current_active_user
 from app_api.db import get_connection
 from etl.load_core.loader import (
     discard_manual_identity_candidate,
@@ -15,7 +16,7 @@ from etl.load_core.loader import (
 )
 
 
-router = APIRouter(prefix="/authors", tags=["authors"])
+router = APIRouter(prefix="/authors", tags=["authors"], dependencies=[Depends(get_current_active_user)])
 
 
 class DuplicateCandidateRow(BaseModel):

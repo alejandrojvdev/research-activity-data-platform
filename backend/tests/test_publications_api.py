@@ -51,6 +51,7 @@ def _client_for(conn: FakePublicationConnection) -> TestClient:
     app = FastAPI()
     app.include_router(publications.router, prefix="/api")
     app.dependency_overrides[publications.get_connection] = lambda: conn
+    app.dependency_overrides[publications.get_current_active_user] = lambda: None
     return TestClient(app)
 
 

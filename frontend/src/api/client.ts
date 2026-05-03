@@ -1,5 +1,87 @@
 import type { ManualImportSheet, UploadResult } from "../components/importTypes";
 
+const AUTH_TOKEN_STORAGE_KEY = "hulat-auth-token";
+
+export type AuthRole = "admin" | "investigador";
+
+export type AuthUser = {
+  id: number;
+  email: string;
+  full_name: string | null;
+  role: AuthRole;
+  is_active: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type AuthTokenResponse = {
+  access_token: string;
+  token_type: "bearer";
+  user: AuthUser;
+};
+
+export type LoginPayload = {
+  email: string;
+  password: string;
+};
+
+export type RegisterPayload = LoginPayload & {
+  full_name?: string;
+};
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  // Para este TFG se usa localStorage por sencillez. En produccion convendria
+  // evolucionar a cookies httpOnly u otra estrategia con menor exposicion XSS.
+  if (token) {
+    window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  } else {
+    window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  }
+}
+
+function withAuthHeaders(init?: RequestInit): RequestInit | undefined {
+  const token = getStoredAuthToken();
+  if (!token) {
+    return init;
+  }
+
+  const headers = new Headers(init?.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return { ...init, headers };
+}
+
+function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const authInit = withAuthHeaders(init);
+  return authInit ? fetch(path, authInit) : fetch(path);
+}
+
+async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+  const text = await response.text();
+  if (!text) {
+    return fallback;
+  }
+  try {
+    const payload = JSON.parse(text) as { detail?: unknown };
+    if (typeof payload.detail === "string") {
+      return payload.detail;
+    }
+  } catch {
+    return text;
+  }
+  return fallback;
+}
+
 // Este archivo concentra los contratos TypeScript y las llamadas fetch que
 // comparten todas las páginas y componentes del frontend.
 export type NamedCount = {
@@ -293,11 +375,43 @@ export type AssistantStatusResponse = {
 
 async function getJson<T>(path: string): Promise<T> {
   // Wrapper minimo para homogeneizar manejo de errores en GET sencillos.
-  const response = await fetch(path);
+  const response = await apiFetch(path);
   if (!response.ok) {
     throw new Error(`Fallo al cargar ${path}`);
   }
   return response.json() as Promise<T>;
+}
+
+export async function registerUser(payload: RegisterPayload): Promise<AuthUser> {
+  const response = await fetch("/auth/register", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "No se pudo registrar el usuario"));
+  }
+  return response.json() as Promise<AuthUser>;
+}
+
+export async function loginUser(payload: LoginPayload): Promise<AuthTokenResponse> {
+  const response = await fetch("/auth/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "No se pudo iniciar sesion"));
+  }
+  return response.json() as Promise<AuthTokenResponse>;
+}
+
+export function fetchCurrentUser(): Promise<AuthUser> {
+  return getJson<AuthUser>("/auth/me");
 }
 
 export function fetchPublicationsSummary() {
@@ -313,7 +427,7 @@ export function fetchDuplicateAuthorCandidates() {
 }
 
 export async function recomputeDuplicateAuthorCandidates() {
-  const response = await fetch("/api/authors/duplicates/recompute", {
+  const response = await apiFetch("/api/authors/duplicates/recompute", {
     method: "POST",
   });
   if (!response.ok) {
@@ -356,7 +470,7 @@ export async function sendAssistantMessage(payload: {
   top_k?: number;
 }): Promise<AssistantChatResponse> {
   // El chat envía el historial completo visible para permitir respuestas multi-turno.
-  const response = await fetch("/api/assistant/chat", {
+  const response = await apiFetch("/api/assistant/chat", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -374,7 +488,7 @@ export function fetchAssistantStatus() {
 }
 
 export async function reindexAssistant() {
-  const response = await fetch("/api/assistant/reindex", {
+  const response = await apiFetch("/api/assistant/reindex", {
     method: "POST",
   });
   if (!response.ok) {
@@ -385,7 +499,7 @@ export async function reindexAssistant() {
 
 export async function submitExcelUpload(body: FormData): Promise<UploadResult> {
   // El backend espera multipart/form-data con el fichero original.
-  const response = await fetch("/api/uploads/excel", {
+  const response = await apiFetch("/api/uploads/excel", {
     method: "POST",
     body,
   });
@@ -400,7 +514,7 @@ export async function submitManualImport(payload: {
   values: Record<string, string>;
 }): Promise<UploadResult> {
   // La carga manual usa el mismo pipeline ETL que Excel, pero enviando JSON.
-  const response = await fetch("/api/uploads/manual", {
+  const response = await apiFetch("/api/uploads/manual", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -414,7 +528,7 @@ export async function submitManualImport(payload: {
 }
 
 export async function deletePublication(publicationId: number): Promise<void> {
-  const response = await fetch(`/api/publications/${publicationId}`, {
+  const response = await apiFetch(`/api/publications/${publicationId}`, {
     method: "DELETE",
   });
   if (!response.ok) {
@@ -423,7 +537,7 @@ export async function deletePublication(publicationId: number): Promise<void> {
 }
 
 export async function mergeDuplicateAuthorCandidate(candidateId: number, keepPersonId: number): Promise<void> {
-  const response = await fetch(`/api/authors/duplicates/${candidateId}/merge`, {
+  const response = await apiFetch(`/api/authors/duplicates/${candidateId}/merge`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -436,7 +550,7 @@ export async function mergeDuplicateAuthorCandidate(candidateId: number, keepPer
 }
 
 export async function rejectDuplicateAuthorCandidate(candidateId: number, note?: string): Promise<void> {
-  const response = await fetch(`/api/authors/duplicates/${candidateId}/reject`, {
+  const response = await apiFetch(`/api/authors/duplicates/${candidateId}/reject`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -449,7 +563,7 @@ export async function rejectDuplicateAuthorCandidate(candidateId: number, note?:
 }
 
 export async function keepIncompleteAuthorCandidate(candidateId: number): Promise<void> {
-  const response = await fetch(`/api/authors/duplicates/${candidateId}/keep`, {
+  const response = await apiFetch(`/api/authors/duplicates/${candidateId}/keep`, {
     method: "POST",
   });
   if (!response.ok) {
@@ -458,7 +572,7 @@ export async function keepIncompleteAuthorCandidate(candidateId: number): Promis
 }
 
 export async function discardIncompleteAuthorCandidate(candidateId: number): Promise<void> {
-  const response = await fetch(`/api/authors/duplicates/${candidateId}/discard`, {
+  const response = await apiFetch(`/api/authors/duplicates/${candidateId}/discard`, {
     method: "POST",
   });
   if (!response.ok) {

@@ -253,15 +253,52 @@ table {
     filter 0.2s ease;
 }
 
+.login-submit:disabled {
+  cursor: wait;
+  filter: grayscale(0.18);
+  opacity: 0.72;
+  transform: none;
+}
+
 .login-submit:hover {
   transform: translateY(-2px);
   box-shadow: 0 16px 34px rgba(0, 83, 155, 0.28);
   filter: saturate(1.08);
 }
 
+.login-submit:disabled:hover {
+  transform: none;
+  box-shadow: 0 12px 28px rgba(0, 83, 155, 0.22);
+  filter: grayscale(0.18);
+}
+
 .login-submit:focus-visible {
   outline: 3px solid rgba(0, 83, 155, 0.18);
   outline-offset: 3px;
+}
+
+.login-error {
+  margin: -4px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(159, 59, 49, 0.24);
+  background: rgba(159, 59, 49, 0.08);
+  color: #873027;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.login-secondary-action {
+  align-self: flex-end;
+  border: 0;
+  background: transparent;
+  color: var(--uc3m-blue);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.login-secondary-action:hover {
+  color: var(--uc3m-blue-deep);
 }
 
 @media (max-height: 860px) and (min-width: 1025px) {
@@ -1720,6 +1757,24 @@ tbody tr:hover {
   color: var(--text-strong);
 }
 
+:root[data-theme="dark"] .login-error {
+  background: rgba(255, 118, 105, 0.1);
+  border-color: rgba(255, 118, 105, 0.28);
+  color: #ffb0a8;
+}
+
+:root[data-theme="dark"] .login-secondary-action {
+  color: #8cc8ff;
+}
+
+:root[data-theme="dark"] .topbar-user {
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .topbar-user small {
+  color: var(--text-soft);
+}
+
 @media (max-width: 560px) {
   .metrics-grid {
     grid-template-columns: 1fr;
@@ -1922,6 +1977,35 @@ body {
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.topbar-user {
+  min-width: 0;
+  max-width: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+  color: #37526f;
+}
+
+.topbar-user span,
+.topbar-user small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-user span {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.topbar-user small {
+  margin-top: 3px;
+  color: #76879a;
+  font-size: 0.74rem;
 }
 
 .topbar-logout-button {
@@ -3920,7 +4004,7 @@ td {
   .topbar-actions {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 8px;
     width: 100%;
   }
@@ -3933,6 +4017,12 @@ td {
     justify-self: center;
     min-width: 0;
     padding: 0 10px;
+  }
+
+  .topbar-user {
+    justify-self: stretch;
+    align-items: flex-start;
+    max-width: none;
   }
 
   .topbar-import-button {

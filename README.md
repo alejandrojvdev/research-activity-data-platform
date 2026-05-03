@@ -481,12 +481,14 @@ El frontend no usa React Router. La pantalla principal se decide con el hash:
 - `index.html` -> login simple,
 - `index.html#dashboard` -> dashboard principal.
 
-La "autenticacion" actual es visual, no real:
+La autenticacion es deliberadamente minima:
 
-- el login redirige,
-- no hay backend de autenticacion ni control de sesiones.
+- el login y el registro llaman a `/auth/login` y `/auth/register`,
+- el token JWT se guarda en `localStorage`,
+- el cliente API adjunta `Authorization: Bearer <token>` en las llamadas al backend,
+- y el dashboard queda protegido por el estado de sesion del frontend.
 
-Eso es importante para entender el estado actual del proyecto.
+En un sistema productivo podria evolucionar a cookies httpOnly, SSO corporativo UC3M y gestion de permisos mas completa.
 
 ### 10.2 Pestanas principales
 
@@ -528,7 +530,17 @@ Cada pagina:
 GET /health
 ```
 
-### 11.2 Dashboard
+### 11.2 Autenticacion
+
+```http
+POST /auth/register
+POST /auth/login
+GET /auth/me
+```
+
+`/auth/me`, el asistente, las cargas, la revision de duplicados y las mutaciones de datos requieren token JWT. `GET /health`, documentacion y endpoints de consulta del dashboard se mantienen sin proteccion backend para no ampliar innecesariamente el alcance.
+
+### 11.3 Dashboard
 
 ```http
 GET /api/insights/publications
@@ -541,7 +553,7 @@ GET /api/insights/awards
 GET /api/insights/theses
 ```
 
-### 11.3 Publicaciones
+### 11.4 Publicaciones
 
 ```http
 GET /api/publications
@@ -550,7 +562,7 @@ GET /api/publications/stats/years
 DELETE /api/publications/{publication_id}
 ```
 
-### 11.4 Autores y duplicados
+### 11.5 Autores y duplicados
 
 ```http
 GET /api/authors/duplicates
@@ -561,7 +573,7 @@ POST /api/authors/duplicates/{candidate_id}/keep
 POST /api/authors/duplicates/{candidate_id}/discard
 ```
 
-### 11.5 Uploads
+### 11.6 Uploads
 
 ```http
 GET /api/uploads/manual/schema
@@ -569,7 +581,7 @@ POST /api/uploads/excel
 POST /api/uploads/manual
 ```
 
-### 11.6 Asistente
+### 11.7 Asistente
 
 ```http
 GET /api/assistant/status
@@ -661,13 +673,74 @@ AI_SQL_TIMEOUT_MS=5000
 AI_SQL_DEFAULT_LIMIT=50
 AI_SQL_MAX_LIMIT=200
 AI_RETRIEVAL_DEFAULT_K=8
+
+AUTH_RESTRICT_DOMAINS=true
+AUTH_ALLOWED_DOMAINS=inf.uc3m.es
+JWT_SECRET_KEY=change-me-in-local-env-change-me
+JWT_ALGORITHM=HS256
+JWT_EXPIRE_MINUTES=480
 ```
 
 ### Observaciones
 
 - si `DATABASE_URL` no se define, el backend intenta construirla con `POSTGRES_*`,
 - si `OPENAI_API_KEY` falta, el asistente no podra chatear ni reindexar,
-- `AI_AUTO_REINDEX_ON_UPLOAD=true` hace que cada importacion intente refrescar el indice.
+- `AI_AUTO_REINDEX_ON_UPLOAD=true` hace que cada importacion intente refrescar el indice,
+- `AUTH_RESTRICT_DOMAINS=true` limita el registro a los dominios de `AUTH_ALLOWED_DOMAINS`,
+- `JWT_SECRET_KEY` debe configurarse en cada entorno; el valor de ejemplo no es un secreto real.
+
+### 13.1 Autenticacion minima
+
+Esta implementacion es pequena a proposito para no desviar el alcance principal del TFG: ETL, visualizacion y asistente Text-to-SQL/RAG.
+
+Modelo de usuario:
+
+- `id`
+- `email`
+- `full_name`
+- `hashed_password`
+- `role`
+- `is_active`
+- `created_at`
+- `updated_at`
+
+Roles preparados:
+
+- `admin`
+- `investigador`
+
+Los registros nuevos reciben el rol `investigador`. El backend incluye dependencias reutilizables (`get_current_user`, `get_current_active_user`, `require_roles`) para una futura evolucion hacia RBAC, pero no implementa un panel de roles ni permisos avanzados.
+
+Ejemplo de registro:
+
+```bash
+curl -X POST http://localhost:8000/auth/register ^
+  -H "Content-Type: application/json" ^
+  -d "{\"email\":\"usuario@inf.uc3m.es\",\"password\":\"contrasena-segura\",\"full_name\":\"Nombre Apellido\"}"
+```
+
+Ejemplo de login:
+
+```bash
+curl -X POST http://localhost:8000/auth/login ^
+  -H "Content-Type: application/json" ^
+  -d "{\"email\":\"usuario@inf.uc3m.es\",\"password\":\"contrasena-segura\"}"
+```
+
+Ejemplo de usuario actual:
+
+```bash
+curl http://localhost:8000/auth/me ^
+  -H "Authorization: Bearer <token>"
+```
+
+Limitaciones conscientes:
+
+- no hay recuperacion de contrasena,
+- no hay verificacion por email,
+- no hay OAuth ni SSO UC3M real,
+- no hay refresh tokens complejos,
+- no hay gestion avanzada de permisos.
 
 ---
 
@@ -704,6 +777,7 @@ El frontend queda en:
 
 En desarrollo, Vite proxya:
 
+- `/auth` -> `http://127.0.0.1:8000`
 - `/api` -> `http://127.0.0.1:8000`
 - `/health` -> `http://127.0.0.1:8000`
 
@@ -739,7 +813,7 @@ python scripts/etl_run.py --file data/raw/tu_archivo.xlsx --skip-core
 3. `frontend`
    - compila React en una etapa Node
    - sirve el build con Nginx
-   - proxya `/api` y `/health` al servicio `api`
+   - proxya `/auth`, `/api` y `/health` al servicio `api`
 
 ### 15.2 Arranque rapido
 
@@ -954,14 +1028,15 @@ El plan de pruebas completo esta documentado en `docs/plan_pruebas.md`.
 
 ### Decisiones conscientes
 
-- Login sin autenticacion real: la pantalla de acceso es solo de navegacion/maquetacion.
+- Autenticacion minima con JWT: suficiente para registro, login, sesion frontend y proteccion basica.
 - Sin ORM: el acceso a datos se hace con SQL directo sobre `psycopg`.
 - ETL y API comparten logica: se prioriza coherencia sobre separacion fisica de servicios.
 - Dashboard con endpoints agregados: se evita cargar logica de negocio en el frontend.
 
 ### Limites actuales
 
-- no hay gestion real de usuarios, permisos ni sesiones,
+- no hay recuperacion de contrasena, verificacion por email, OAuth, SSO UC3M ni refresh tokens complejos,
+- no hay gestion avanzada de roles; solo queda preparado el campo `role` y la dependencia `require_roles`,
 - no hay migraciones versionadas del esquema; el sistema se apoya en SQL de inicializacion y ajustes defensivos en runtime,
 - el asistente depende de OpenAI para embeddings, SQL y sintesis,
 - el frontend usa navegacion simple por hash y no un router completo.

@@ -45,6 +45,11 @@ services:
       AI_SQL_DEFAULT_LIMIT: ${AI_SQL_DEFAULT_LIMIT:-50}
       AI_SQL_MAX_LIMIT: ${AI_SQL_MAX_LIMIT:-200}
       AI_RETRIEVAL_DEFAULT_K: ${AI_RETRIEVAL_DEFAULT_K:-8}
+      AUTH_RESTRICT_DOMAINS: ${AUTH_RESTRICT_DOMAINS:-true}
+      AUTH_ALLOWED_DOMAINS: ${AUTH_ALLOWED_DOMAINS:-inf.uc3m.es}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-change-me-dev-only-change-me}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
     volumes:
       - ./data:/app/data
     ports:

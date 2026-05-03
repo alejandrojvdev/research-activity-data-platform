@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from app_api.auth.dependencies import get_current_active_user
+from app_api.auth.schemas import UserPublic
 from app_api.services.assistant import get_assistant_service
 from app_api.services.assistant.errors import AssistantConfigurationError, AssistantLLMError
 from app_api.services.assistant.schemas import AssistantChatRequest, AssistantChatResponse, AssistantStatusResponse
@@ -11,7 +13,10 @@ router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 
 @router.post("/chat", response_model=AssistantChatResponse)
-def assistant_chat(payload: AssistantChatRequest) -> AssistantChatResponse:
+def assistant_chat(
+    payload: AssistantChatRequest,
+    _current_user: UserPublic = Depends(get_current_active_user),
+) -> AssistantChatResponse:
     # El router solo traduce errores tecnicos del servicio a errores HTTP.
     service = get_assistant_service()
     try:
@@ -25,7 +30,9 @@ def assistant_chat(payload: AssistantChatRequest) -> AssistantChatResponse:
 
 
 @router.post("/reindex", response_model=AssistantStatusResponse)
-def assistant_reindex() -> AssistantStatusResponse:
+def assistant_reindex(
+    _current_user: UserPublic = Depends(get_current_active_user),
+) -> AssistantStatusResponse:
     # Reconstruye el indice semantico a partir del estado actual del esquema core.
     service = get_assistant_service()
     try:

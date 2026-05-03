@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 
 import hulatLogo from "./assets/logo-hulat.png";
 import uc3mLogo from "./assets/logo-uc3m.png";
+import { useAuth } from "./auth/AuthContext";
 import { AssistantChat } from "./components/AssistantChat";
 import { ImportPanel } from "./components/ImportPanel";
+import type { AuthUser } from "./api/client";
 import { AwardsPage } from "./pages/AwardsPage";
 import { AuthorsPage } from "./pages/AuthorsPage";
 import { EngagementPage } from "./pages/EngagementPage";
@@ -104,11 +106,38 @@ function getInitialThemeMode(): ThemeMode {
 }
 
 function LoginScreen() {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const { login, register, isLoading } = useAuth();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // La pantalla de login actual es visual; no hay autenticación real.
-    redirectToDashboard();
+    setErrorMessage(null);
+    setIsSubmitting(true);
+
+    try {
+      if (mode === "register") {
+        await register({
+          email,
+          password,
+          full_name: fullName.trim() || undefined,
+        });
+      } else {
+        await login({ email, password });
+      }
+      redirectToDashboard();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "No se pudo completar la autenticacion");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
+
+  const isBusy = isSubmitting || isLoading;
 
   return (
     <main className="login-shell">
@@ -140,18 +169,37 @@ function LoginScreen() {
           <div className="login-form-card">
             <div className="login-form-heading">
               <p className="eyebrow login-eyebrow">Acceso</p>
-              <h2>Acceso Personal de Investigación</h2>
+              <h2>{mode === "login" ? "Acceso Personal de Investigacion" : "Registro de usuario"}</h2>
+              <p>Usa una cuenta con dominio inf.uc3m.es si la restriccion de dominio esta activa.</p>
             </div>
 
             <form className="login-form" onSubmit={handleSubmit}>
+              {mode === "register" ? (
+                <label className="login-field">
+                  <span>Nombre completo</span>
+                  <input
+                    className="login-input"
+                    type="text"
+                    name="full_name"
+                    autoComplete="name"
+                    placeholder="Nombre Apellido"
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                  />
+                </label>
+              ) : null}
+
               <label className="login-field">
-                <span>Usuario</span>
+                <span>Email</span>
                 <input
                   className="login-input"
-                  type="text"
-                  name="username"
-                  autoComplete="off"
-                  placeholder="Introduce tu usuario"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="usuario@inf.uc3m.es"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
                 />
               </label>
 
@@ -161,17 +209,38 @@ function LoginScreen() {
                   className="login-input"
                   type="password"
                   name="password"
-                  autoComplete="off"
-                  placeholder="Introduce tu contraseña"
+                  autoComplete={mode === "register" ? "new-password" : "current-password"}
+                  placeholder="Introduce tu contrasena"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={mode === "register" ? 8 : undefined}
+                  required
                 />
               </label>
 
+              {errorMessage ? (
+                <p className="login-error" role="alert">
+                  {errorMessage}
+                </p>
+              ) : null}
+
               <div className="login-actions">
-                <button className="login-submit" type="submit">
-                  Acceder
+                <button className="login-submit" type="submit" disabled={isBusy}>
+                  {isBusy ? "Procesando..." : mode === "login" ? "Acceder" : "Registrarse"}
                 </button>
               </div>
             </form>
+
+            <button
+              className="login-secondary-action"
+              type="button"
+              onClick={() => {
+                setMode((current) => (current === "login" ? "register" : "login"));
+                setErrorMessage(null);
+              }}
+            >
+              {mode === "login" ? "Crear una cuenta" : "Ya tengo cuenta"}
+            </button>
           </div>
         </div>
       </section>
@@ -182,9 +251,13 @@ function LoginScreen() {
 function DashboardScreen({
   themeMode,
   onThemeChange,
+  user,
+  onLogout,
 }: {
   themeMode: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
+  user: AuthUser;
+  onLogout: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Publicaciones");
   const [showImportPanel, setShowImportPanel] = useState(false);
@@ -274,8 +347,13 @@ function DashboardScreen({
             </button>
           </div>
 
-          <button className="topbar-logout-button" type="button" onClick={redirectToLogin}>
-            Cerrar sesión
+          <div className="topbar-user" title={user.email}>
+            <span>{user.full_name || user.email}</span>
+            <small>{user.role}</small>
+          </div>
+
+          <button className="topbar-logout-button" type="button" onClick={onLogout}>
+            Cerrar sesion
           </button>
 
           <button
@@ -378,6 +456,7 @@ function DashboardScreen({
 }
 
 export function App() {
+  const { user, isLoading, logout } = useAuth();
   const [view, setView] = useState<AppView>(getCurrentView);
   const [themeMode, setThemeMode] = useState<ThemeMode>(getInitialThemeMode);
 
@@ -400,8 +479,46 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+    if (view === "dashboard" && !user) {
+      redirectToLogin();
+    }
+    if (view === "login" && user) {
+      redirectToDashboard();
+    }
+  }, [isLoading, user, view]);
+
+  function handleLogout() {
+    logout();
+    redirectToLogin();
+  }
+
+  if (view === "dashboard" && isLoading) {
+    return (
+      <main className="login-shell">
+        <section className="login-panel" aria-label="Comprobando sesion">
+          <div className="login-form-panel">
+            <div className="login-form-card">
+              <div className="login-form-heading">
+                <p className="eyebrow login-eyebrow">Acceso</p>
+                <h2>Comprobando sesion</h2>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return view === "dashboard" ? (
-    <DashboardScreen themeMode={themeMode} onThemeChange={setThemeMode} />
+    user ? (
+      <DashboardScreen themeMode={themeMode} onThemeChange={setThemeMode} user={user} onLogout={handleLogout} />
+    ) : (
+      <LoginScreen />
+    )
   ) : (
     <LoginScreen />
   );

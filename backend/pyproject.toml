@@ -11,6 +11,8 @@ dependencies = [
   "alembic",
   "pydantic",
   "fastapi",
+  "bcrypt",
+  "PyJWT",
   "chromadb",
   "openai",
   "uvicorn[standard]",

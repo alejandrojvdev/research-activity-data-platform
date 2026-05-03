@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 import psycopg
 from pydantic import BaseModel
 
+from app_api.auth.dependencies import get_current_active_user
+from app_api.auth.schemas import UserPublic
 from app_api.db import get_connection
 
 
@@ -88,6 +90,7 @@ def publication_years(
 def delete_publication(
     publication_id: int,
     conn: psycopg.Connection = Depends(get_connection),
+    _current_user: UserPublic = Depends(get_current_active_user),
 ) -> Response:
     cur = conn.execute(
         """
