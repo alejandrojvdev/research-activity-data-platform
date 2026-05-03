@@ -1,12 +1,12 @@
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 
+import type { AuthUser } from "./api/client";
 import hulatLogo from "./assets/logo-hulat.png";
 import uc3mLogo from "./assets/logo-uc3m.png";
 import { useAuth } from "./auth/AuthContext";
 import { AssistantChat } from "./components/AssistantChat";
-import { ImportPanel } from "./components/ImportPanel";
-import type { AuthUser } from "./api/client";
+import { AdminPage } from "./pages/AdminPage";
 import { AwardsPage } from "./pages/AwardsPage";
 import { AuthorsPage } from "./pages/AuthorsPage";
 import { EngagementPage } from "./pages/EngagementPage";
@@ -28,7 +28,7 @@ const TABS = [
   "TFEs",
 ] as const;
 
-type AppView = "login" | "dashboard";
+type AppView = "login" | "dashboard" | "admin";
 type ThemeMode = "light" | "dark";
 
 function SunIcon() {
@@ -79,13 +79,23 @@ function getCurrentView(): AppView {
     return "login";
   }
 
-  return window.location.hash === "#dashboard" ? "dashboard" : "login";
+  if (window.location.hash === "#dashboard") {
+    return "dashboard";
+  }
+  if (window.location.hash === "#admin") {
+    return "admin";
+  }
+  return "login";
 }
 
 function redirectToDashboard() {
-  // La app usa el hash como navegación ligera en lugar de un router completo.
   const dashboardUrl = new URL("index.html#dashboard", window.location.href);
   window.location.assign(dashboardUrl.toString());
+}
+
+function redirectToAdmin() {
+  const adminUrl = new URL("index.html#admin", window.location.href);
+  window.location.assign(adminUrl.toString());
 }
 
 function redirectToLogin() {
@@ -248,6 +258,33 @@ function LoginScreen() {
   );
 }
 
+function ThemeSwitch({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThemeChange: (mode: ThemeMode) => void }) {
+  return (
+    <div className="theme-switch" role="group" aria-label="Modo de interfaz">
+      <button
+        className={themeMode === "light" ? "active" : ""}
+        type="button"
+        aria-label="Activar modo claro"
+        aria-pressed={themeMode === "light"}
+        title="Modo claro"
+        onClick={() => onThemeChange("light")}
+      >
+        <SunIcon />
+      </button>
+      <button
+        className={themeMode === "dark" ? "active" : ""}
+        type="button"
+        aria-label="Activar modo oscuro"
+        aria-pressed={themeMode === "dark"}
+        title="Modo oscuro"
+        onClick={() => onThemeChange("dark")}
+      >
+        <MoonIcon />
+      </button>
+    </div>
+  );
+}
+
 function DashboardScreen({
   themeMode,
   onThemeChange,
@@ -260,18 +297,15 @@ function DashboardScreen({
   onLogout: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Publicaciones");
-  const [showImportPanel, setShowImportPanel] = useState(false);
   const [isTabMenuOpen, setIsTabMenuOpen] = useState(false);
-  const [dashboardRefreshToken, setDashboardRefreshToken] = useState(0);
 
   useEffect(() => {
-    if (!showImportPanel && !isTabMenuOpen) {
+    if (!isTabMenuOpen) {
       return;
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setShowImportPanel(false);
         setIsTabMenuOpen(false);
       }
     }
@@ -280,7 +314,7 @@ function DashboardScreen({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showImportPanel, isTabMenuOpen]);
+  }, [isTabMenuOpen]);
 
   function handleTabSelection(tab: (typeof TABS)[number]) {
     setActiveTab(tab);
@@ -324,28 +358,7 @@ function DashboardScreen({
         </nav>
 
         <div className="topbar-actions">
-          <div className="theme-switch" role="group" aria-label="Modo de interfaz">
-            <button
-              className={themeMode === "light" ? "active" : ""}
-              type="button"
-              aria-label="Activar modo claro"
-              aria-pressed={themeMode === "light"}
-              title="Modo claro"
-              onClick={() => onThemeChange("light")}
-            >
-              <SunIcon />
-            </button>
-            <button
-              className={themeMode === "dark" ? "active" : ""}
-              type="button"
-              aria-label="Activar modo oscuro"
-              aria-pressed={themeMode === "dark"}
-              title="Modo oscuro"
-              onClick={() => onThemeChange("dark")}
-            >
-              <MoonIcon />
-            </button>
-          </div>
+          <ThemeSwitch themeMode={themeMode} onThemeChange={onThemeChange} />
 
           <div className="topbar-user" title={user.email}>
             <span>{user.full_name || user.email}</span>
@@ -356,15 +369,8 @@ function DashboardScreen({
             Cerrar sesion
           </button>
 
-          <button
-            className={showImportPanel ? "topbar-import-button active" : "topbar-import-button"}
-            type="button"
-            onClick={() => {
-              setIsTabMenuOpen(false);
-              setShowImportPanel(true);
-            }}
-          >
-            Importar datos
+          <button className="topbar-import-button" type="button" onClick={redirectToAdmin}>
+            Ver vista admin
           </button>
         </div>
 
@@ -408,49 +414,76 @@ function DashboardScreen({
 
       <main className="dashboard-content">
         <div className="dashboard-surface">
-          {/* Cada página consume su propio endpoint summary y se vuelve a montar
-              cuando refreshToken cambia tras una importación. */}
-          {activeTab === "Publicaciones" ? (
-            <PublicationsPage key={`publications-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} />
-          ) : null}
-          {activeTab === "Autores" ? (
-            <AuthorsPage key={`authors-${dashboardRefreshToken}`} refreshToken={dashboardRefreshToken} />
-          ) : null}
-          {activeTab === "Proyectos" ? <ProjectsPage key={`projects-${dashboardRefreshToken}`} /> : null}
-          {activeTab === "Patentes y marcas" ? <PropertyPage key={`property-${dashboardRefreshToken}`} /> : null}
-          {activeTab === "Informes" ? <ReportsPage key={`reports-${dashboardRefreshToken}`} /> : null}
-          {activeTab === "Divulgación y formación" ? <EngagementPage key={`engagement-${dashboardRefreshToken}`} /> : null}
-          {activeTab === "Premios" ? <AwardsPage key={`awards-${dashboardRefreshToken}`} /> : null}
-          {activeTab === "TFEs" ? <ThesesPage key={`theses-${dashboardRefreshToken}`} /> : null}
+          {activeTab === "Publicaciones" ? <PublicationsPage /> : null}
+          {activeTab === "Autores" ? <AuthorsPage /> : null}
+          {activeTab === "Proyectos" ? <ProjectsPage /> : null}
+          {activeTab === "Patentes y marcas" ? <PropertyPage /> : null}
+          {activeTab === "Informes" ? <ReportsPage /> : null}
+          {activeTab === "Divulgación y formación" ? <EngagementPage /> : null}
+          {activeTab === "Premios" ? <AwardsPage /> : null}
+          {activeTab === "TFEs" ? <ThesesPage /> : null}
         </div>
       </main>
 
-      {showImportPanel ? (
-        <div className="dashboard-modal-backdrop" role="presentation" onClick={() => setShowImportPanel(false)}>
-          <section
-            className="dashboard-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="dashboard-import-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="dashboard-modal-header">
-              <div>
-                <p className="eyebrow">Importación</p>
-                <h2 id="dashboard-import-title">Importar datos a la plataforma</h2>
-              </div>
-
-              <button className="dialog-close" type="button" onClick={() => setShowImportPanel(false)}>
-                Cerrar
-              </button>
-            </div>
-
-            <ImportPanel onUploadComplete={() => setDashboardRefreshToken((current) => current + 1)} />
-          </section>
-        </div>
-      ) : null}
-
       <AssistantChat activeTab={activeTab} />
+    </div>
+  );
+}
+
+function AdminScreen({
+  themeMode,
+  onThemeChange,
+  user,
+  onLogout,
+}: {
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
+  user: AuthUser;
+  onLogout: () => void;
+}) {
+  return (
+    <div className="app-shell dashboard-shell">
+      <header className="topbar">
+        <div className="topbar-brand">
+          <img src={hulatLogo} alt="Logo de Human Language and Accessibility Technologies Group" className="topbar-logo" />
+          <div className="topbar-brand-copy">
+            <strong>HULAT</strong>
+            <span>Administración de plataforma</span>
+          </div>
+        </div>
+
+        <nav className="topbar-nav" aria-label="Navegación principal">
+          <button className="topbar-link" type="button" onClick={redirectToDashboard}>
+            Dashboard
+          </button>
+          <button className="topbar-link active" type="button">
+            Admin
+          </button>
+        </nav>
+
+        <div className="topbar-actions">
+          <ThemeSwitch themeMode={themeMode} onThemeChange={onThemeChange} />
+
+          <div className="topbar-user" title={user.email}>
+            <span>{user.full_name || user.email}</span>
+            <small>{user.role}</small>
+          </div>
+
+          <button className="topbar-logout-button" type="button" onClick={onLogout}>
+            Cerrar sesion
+          </button>
+
+          <button className="topbar-import-button" type="button" onClick={redirectToDashboard}>
+            Ver dashboard
+          </button>
+        </div>
+      </header>
+
+      <main className="dashboard-content">
+        <div className="dashboard-surface">
+          <AdminPage user={user} />
+        </div>
+      </main>
     </div>
   );
 }
@@ -467,7 +500,6 @@ export function App() {
 
   useEffect(() => {
     function syncView() {
-      // Mantiene React sincronizado con cambios manuales del hash en la URL.
       setView(getCurrentView());
     }
 
@@ -483,7 +515,7 @@ export function App() {
     if (isLoading) {
       return;
     }
-    if (view === "dashboard" && !user) {
+    if ((view === "dashboard" || view === "admin") && !user) {
       redirectToLogin();
     }
     if (view === "login" && user) {
@@ -496,7 +528,7 @@ export function App() {
     redirectToLogin();
   }
 
-  if (view === "dashboard" && isLoading) {
+  if ((view === "dashboard" || view === "admin") && isLoading) {
     return (
       <main className="login-shell">
         <section className="login-panel" aria-label="Comprobando sesion">
@@ -513,13 +545,17 @@ export function App() {
     );
   }
 
-  return view === "dashboard" ? (
-    user ? (
+  if (view === "dashboard") {
+    return user ? (
       <DashboardScreen themeMode={themeMode} onThemeChange={setThemeMode} user={user} onLogout={handleLogout} />
     ) : (
       <LoginScreen />
-    )
-  ) : (
-    <LoginScreen />
-  );
+    );
+  }
+
+  if (view === "admin") {
+    return user ? <AdminScreen themeMode={themeMode} onThemeChange={setThemeMode} user={user} onLogout={handleLogout} /> : <LoginScreen />;
+  }
+
+  return <LoginScreen />;
 }

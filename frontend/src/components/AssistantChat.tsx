@@ -2,7 +2,6 @@ import { FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from "rea
 
 import {
   fetchAssistantStatus,
-  reindexAssistant,
   sendAssistantMessage,
   type AssistantChatResponse,
   type AssistantMessage,
@@ -170,7 +169,6 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
   const [isSending, setIsSending] = useState(false);
   const [sendingChatId, setSendingChatId] = useState<string | null>(null);
   const [isLoadingStatus, setIsLoadingStatus] = useState(false);
-  const [isReindexing, setIsReindexing] = useState(false);
   const [status, setStatus] = useState<AssistantStatusResponse | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
 
@@ -353,20 +351,6 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
     }
   }
 
-  async function handleReindex() {
-    // Permite regenerar el índice semántico desde la propia UI.
-    setIsReindexing(true);
-    setError(null);
-    try {
-      const nextStatus = await reindexAssistant();
-      setStatus(nextStatus);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo reconstruir el índice");
-    } finally {
-      setIsReindexing(false);
-    }
-  }
-
   const inputDisabled = isSending || status?.openai_configured === false || !activeChat;
   const userMessageCount = countUserMessages(activeMessages);
   const activeChatSubtitle =
@@ -443,9 +427,6 @@ export function AssistantChat({ activeTab }: AssistantChatProps) {
                 </div>
 
                 <div className="assistant-header-actions">
-                  <button className="assistant-ghost-button" type="button" onClick={() => void handleReindex()} disabled={isReindexing}>
-                    {isReindexing ? "Reindexando..." : "Reindexar"}
-                  </button>
                   <button className="assistant-ghost-button" type="button" onClick={() => setIsOpen(false)}>
                     Cerrar
                   </button>

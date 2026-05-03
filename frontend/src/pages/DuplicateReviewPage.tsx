@@ -14,9 +14,10 @@ import { MetricCards } from "../components/MetricCards";
 
 type DuplicateReviewPageProps = {
   refreshToken?: number;
+  onCandidatesChange?: (duplicates: DuplicateAuthorCandidate[]) => void;
 };
 
-export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPageProps) {
+export function DuplicateReviewPage({ refreshToken = 0, onCandidatesChange }: DuplicateReviewPageProps) {
   // Pantalla alternativa centrada solo en la revisión manual de duplicados.
   const [duplicates, setDuplicates] = useState<DuplicateAuthorCandidate[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +32,7 @@ export function DuplicateReviewPage({ refreshToken = 0 }: DuplicateReviewPagePro
         return;
       }
       setDuplicates(duplicateCandidates);
+      onCandidatesChange?.(duplicateCandidates);
       setError(null);
     } catch (err) {
       if (!cancelledRef?.cancelled) {
