@@ -151,7 +151,6 @@ export function AdminPage({ user }: AdminPageProps) {
   }
 
   const highConfidenceDuplicates = duplicates.filter((row) => row.score >= 0.94).length;
-  const incompleteIdentityDuplicates = duplicates.filter((row) => row.id_personal_b === null).length;
   const assistantReadyLabel = assistantStatus?.ready ? "Listo" : assistantStatus?.openai_configured === false ? "Sin API key" : "Pendiente";
   const assistantTone: AdminTone = assistantStatus?.ready ? "green" : assistantStatus?.openai_configured === false ? "red" : "amber";
 

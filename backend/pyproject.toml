@@ -8,7 +8,6 @@ dependencies = [
   "openpyxl",
   "psycopg[binary]",
   "python-dotenv",
-  "alembic",
   "pydantic",
   "fastapi",
   "bcrypt",

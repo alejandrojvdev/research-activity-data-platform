@@ -1,14 +1,10 @@
 """Endpoints de publicaciones para el dashboard."""
 from __future__ import annotations
 
-from collections.abc import Iterator
-
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends
 import psycopg
 from pydantic import BaseModel
 
-from app_api.auth.dependencies import get_current_active_user
-from app_api.auth.schemas import UserPublic
 from app_api.db import get_connection
 
 
@@ -84,23 +80,3 @@ def publication_years(
         """
     )
     return [PublicationYearStat(**row) for row in cur.fetchall()]
-
-
-@router.delete("/{publication_id}", status_code=204)
-def delete_publication(
-    publication_id: int,
-    conn: psycopg.Connection = Depends(get_connection),
-    _current_user: UserPublic = Depends(get_current_active_user),
-) -> Response:
-    cur = conn.execute(
-        """
-        DELETE FROM core.publicacion
-        WHERE id = %s
-        RETURNING id
-        """,
-        (publication_id,),
-    )
-    deleted = cur.fetchone()
-    if deleted is None:
-        raise HTTPException(status_code=404, detail="La publicacion no existe")
-    return Response(status_code=204)

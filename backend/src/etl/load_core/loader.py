@@ -172,10 +172,6 @@ def _similarity_ratio(left: str, right: str) -> float:
     return 1 - (_levenshtein_distance(left, right) / longest)
 
 
-def _surname_key(nombre: str) -> str:
-    return " ".join(_surname_parts(nombre))
-
-
 def _surname_parts(nombre: str) -> list[str]:
     tokens = _person_key(nombre).split()
     if len(tokens) >= 3:

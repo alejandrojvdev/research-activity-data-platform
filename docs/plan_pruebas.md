@@ -105,9 +105,7 @@ Cobertura actual relevante:
   - compatibilidad con esquema legacy,
   - calculo de metricas de personas y mezcla de dominios.
 - Se anadio `test_publications_api.py` para cubrir:
-  - serializacion del listado de publicaciones mediante `TestClient`,
-  - `DELETE /api/publications/{id}` con respuesta `204`,
-  - `DELETE` sobre id inexistente con respuesta `404`.
+  - serializacion del listado de publicaciones mediante `TestClient`.
 
 ### Frontend
 

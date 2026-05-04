@@ -34,13 +34,6 @@ export function formatDecimal(value: number, digits = 1) {
   });
 }
 
-export function formatCompactNumber(value: number) {
-  return value.toLocaleString("es-ES", {
-    notation: value >= 10000 ? "compact" : "standard",
-    maximumFractionDigits: 1,
-  });
-}
-
 export function formatCurrencyCompact(value: number) {
   if (!value) {
     return "0 €";

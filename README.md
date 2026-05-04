@@ -442,8 +442,7 @@ Responsabilidades:
 ### `routers/publications.py`
 
 - listado simple de publicaciones,
-- estadisticas por tipo y ano,
-- borrado de una publicacion por id.
+- estadisticas por tipo y ano.
 
 ### `routers/authors.py`
 
@@ -586,7 +585,6 @@ GET /api/insights/theses
 GET /api/publications
 GET /api/publications/stats/types
 GET /api/publications/stats/years
-DELETE /api/publications/{publication_id}
 ```
 
 ### 11.5 Autores y duplicados
@@ -742,7 +740,7 @@ Roles preparados:
 - `admin`
 - `investigador`
 
-Los registros nuevos reciben el rol `investigador`. El backend incluye dependencias reutilizables (`get_current_user`, `get_current_active_user`, `require_roles`) para una futura evolucion hacia RBAC.
+Los registros nuevos reciben el rol `investigador`. El backend conserva la autenticacion basica y la obtencion del usuario actual, pero no aplica RBAC en esta version.
 
 La vista admin actual es deliberadamente visual y de alcance acotado: se puede abrir por cualquier usuario autenticado y muestra una gestion de usuarios/accesos de ejemplo, pero no implementa CRUD real de usuarios ni enforcement de permisos por rol.
 

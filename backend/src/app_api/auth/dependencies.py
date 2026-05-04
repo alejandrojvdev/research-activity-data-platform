@@ -1,14 +1,12 @@
 """Dependencias reutilizables para usuarios autenticados y roles."""
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import jwt
 import psycopg
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
-from app_api.auth.models import UserRole, get_user_by_id, public_user
+from app_api.auth.models import get_user_by_id, public_user
 from app_api.auth.schemas import UserPublic
 from app_api.auth.security import decode_access_token
 from app_api.db import get_connection
@@ -45,15 +43,3 @@ def get_current_active_user(current_user: UserPublic = Depends(get_current_user)
     if not current_user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuario inactivo")
     return current_user
-
-
-def require_roles(*roles: UserRole | str) -> Callable[[UserPublic], UserPublic]:
-    allowed_roles = {role.value if isinstance(role, UserRole) else role for role in roles}
-
-    def dependency(current_user: UserPublic = Depends(get_current_active_user)) -> UserPublic:
-        if current_user.role.value not in allowed_roles:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permisos insuficientes")
-        return current_user
-
-    return dependency
-

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  deletePublication,
   fetchPublicationsSummary,
   sendAssistantMessage,
   submitManualImport,
@@ -104,6 +103,5 @@ describe("API client", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("fallo remoto", { status: 500 })));
 
     await expect(sendAssistantMessage({ messages: [], active_tab: "Autores" })).rejects.toThrow("fallo remoto");
-    await expect(deletePublication(99)).rejects.toThrow(/No se pudo eliminar/);
   });
 });

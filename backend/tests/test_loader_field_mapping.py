@@ -5,7 +5,6 @@ import pandas as pd
 from etl.load_core.loader import (
     _insert_divulgacion,
     _insert_formacion,
-    _insert_divulgacion,
     _insert_informes,
     _insert_pfe,
     _insert_premios,

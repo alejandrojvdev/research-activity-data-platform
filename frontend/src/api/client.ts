@@ -84,16 +84,10 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
 
 // Este archivo concentra los contratos TypeScript y las llamadas fetch que
 // comparten todas las páginas y componentes del frontend.
-export type NamedCount = {
-  total: number;
-};
-
 export type YearCount = {
   year: number;
   total: number;
 };
-
-export type MetricValue = string | number | null;
 
 export type Publication = {
   id: number;
@@ -525,15 +519,6 @@ export async function submitManualImport(payload: {
     throw new Error(await response.text());
   }
   return response.json() as Promise<UploadResult>;
-}
-
-export async function deletePublication(publicationId: number): Promise<void> {
-  const response = await apiFetch(`/api/publications/${publicationId}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) {
-    throw new Error("No se pudo eliminar la publicación");
-  }
 }
 
 export async function mergeDuplicateAuthorCandidate(candidateId: number, keepPersonId: number): Promise<void> {
