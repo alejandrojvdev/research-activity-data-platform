@@ -498,7 +498,7 @@ export async function submitExcelUpload(body: FormData): Promise<UploadResult> {
     body,
   });
   if (!response.ok) {
-    throw new Error(await response.text());
+    throw new Error(await readErrorMessage(response, "No se pudo subir el fichero Excel"));
   }
   return response.json() as Promise<UploadResult>;
 }

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchPublicationsSummary,
   sendAssistantMessage,
+  submitExcelUpload,
   submitManualImport,
 } from "./client";
 
@@ -97,6 +98,15 @@ describe("API client", () => {
         body: JSON.stringify(payload),
       }),
     );
+  });
+
+  it("uses backend detail messages for failed Excel uploads", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ detail: "Solo se admiten ficheros Excel .xlsx." }, 400)),
+    );
+
+    await expect(submitExcelUpload(new FormData())).rejects.toThrow("Solo se admiten ficheros Excel .xlsx.");
   });
 
   it("turns failed mutation responses into actionable errors", async () => {
